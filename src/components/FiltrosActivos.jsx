@@ -2,6 +2,7 @@ import "./FiltrosActivos.css";
 
 function FiltrosActivos({ filtros, onQuitar, onLimpiar }) {
   const etiquetas = [
+    { campo: "busqueda", etiqueta: "Búsqueda", valor: filtros.busqueda },
     { campo: "curso", etiqueta: "Curso", valor: filtros.curso },
     { campo: "carrera", etiqueta: "Carrera", valor: filtros.carrera },
     { campo: "modalidad", etiqueta: "Modalidad", valor: filtros.modalidad },

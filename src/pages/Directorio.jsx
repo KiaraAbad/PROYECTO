@@ -11,12 +11,14 @@ import Paginacion from "../components/Paginacion";
 import EstadoVacio from "../components/EstadoVacio";
 import EsqueletoCarga from "../components/EsqueletoCarga";
 import EstrellasRating from "../components/EstrellasRating";
+import { normalizarTexto } from "../utils/texto";
 import "../styles/directorio.css";
 
 const POR_PAGINA = 8;
 const MINIMO_CALIFICACIONES_RANKING = 5;
 
 const FILTROS_VACIOS = {
+  busqueda: "",
   carrera: "",
   curso: "",
   modalidad: "",
@@ -87,10 +89,10 @@ function Directorio() {
   const [cursoRanking, setCursoRanking] = useState("MA101");
   const [carreraRanking, setCarreraRanking] = useState("");
   const [orden, setOrden] = useState("promedio");
-  const cursoParam = searchParams.get("busqueda") || searchParams.get("curso") || "";
   const filtrosIniciales = {
+    busqueda: searchParams.get("busqueda") || "",
     carrera: searchParams.get("carrera") || "",
-    curso: cursoParam,
+    curso: searchParams.get("curso") || "",
     modalidad: searchParams.get("modalidad") || "",
     dia: searchParams.get("dia") || "",
   };
@@ -192,9 +194,23 @@ function Directorio() {
 
   // Filtrado y ordenamiento de tutores
   const tutoresFiltrados = useMemo(() => {
+    const consulta = normalizarTexto((filtrosAplicados.busqueda ?? "").trim());
+
     const resultado = tutoresActivos.filter((tutor) => {
       const perfil = tutor.perfilTutor ?? {};
       const cursosTutor = perfil.cursos ?? [];
+
+      const textoTutor = normalizarTexto(
+        [
+          nombreCompleto(tutor),
+          tutor.carrera,
+          ...cursosTutor.flatMap((curso) => [curso.codigo, curso.nombre]),
+        ]
+          .filter(Boolean)
+          .join(" ")
+      );
+
+      const coincideBusqueda = !consulta || textoTutor.includes(consulta);
 
       const coincideCarrera =
         !filtrosAplicados.carrera ||
@@ -206,8 +222,7 @@ function Directorio() {
           (curso) =>
             curso.codigo?.toLowerCase().includes(filtrosAplicados.curso.toLowerCase()) ||
             (curso.nombre && curso.nombre.toLowerCase().includes(filtrosAplicados.curso.toLowerCase()))
-        ) ||
-        nombreCompleto(tutor).toLowerCase().includes(filtrosAplicados.curso.toLowerCase());
+        );
 
       const coincideModalidad =
         !filtrosAplicados.modalidad ||
@@ -220,6 +235,7 @@ function Directorio() {
         tieneDisponibilidadLibre(tutor, filtrosAplicados.dia);
 
       return (
+        coincideBusqueda &&
         coincideCarrera &&
         coincideCurso &&
         coincideModalidad &&
@@ -275,6 +291,12 @@ function Directorio() {
     setFiltrosBorrador({ ...FILTROS_VACIOS });
     setFiltrosAplicados({ ...FILTROS_VACIOS });
     setPagina(1);
+
+    const nuevosParametros = new URLSearchParams(searchParams);
+    ["busqueda", "carrera", "curso", "modalidad", "dia"].forEach((clave) =>
+      nuevosParametros.delete(clave)
+    );
+    setSearchParams(nuevosParametros, { replace: true });
   }
 
   function quitarFiltro(campo) {
@@ -286,11 +308,20 @@ function Directorio() {
     setFiltrosAplicados(nuevosFiltros);
     setFiltrosBorrador(nuevosFiltros);
     setPagina(1);
+
+    if (searchParams.has(campo)) {
+      const nuevosParametros = new URLSearchParams(searchParams);
+      nuevosParametros.delete(campo);
+      setSearchParams(nuevosParametros, { replace: true });
+    }
   }
 
   // Subtítulo dinámico para el encabezado
   const subtituloResultados = useMemo(() => {
     const partes = [];
+    if (filtrosAplicados.busqueda?.trim()) {
+      partes.push(`búsqueda "${filtrosAplicados.busqueda.trim()}"`);
+    }
     if (filtrosAplicados.curso) {
       const cursoObj = opciones.cursos.find(
         (c) => c.codigo === filtrosAplicados.curso
@@ -430,7 +461,7 @@ function Directorio() {
                 <Paginacion
                   pagina={paginaValida}
                   totalPaginas={totalPaginas}
-                  totalResultados={tutoresActivos.length}
+                  totalResultados={tutoresFiltrados.length}
                   porPagina={POR_PAGINA}
                   onCambiar={setPagina}
                 />

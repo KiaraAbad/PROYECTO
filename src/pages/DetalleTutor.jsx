@@ -140,11 +140,7 @@ function DetalleTutor() {
   const tutor = useMemo(() => {
     if (!tutores.length) return null;
 
-    return (
-      tutores.find((item) => item.id === id) ||
-      tutores.find((item) => item.id === "u-003") ||
-      tutores[0]
-    );
+    return tutores.find((item) => item.id === id) || null;
   }, [tutores, id]);
 
   const disponibilidad = useMemo(

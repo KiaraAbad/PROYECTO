@@ -240,82 +240,65 @@ Se implementan **una sola vez** en un módulo compartido; nadie duplica componen
 
 ## 8. Estructura de carpetas (jerarquía del repositorio)
 
-> Partimos de la estructura Vite actual (ver `docs/` y captura del explorador). La jerarquía objetivo completa es la siguiente:
+> La jerarquía actual del workspace se divide en dos proyectos independientes: `PROYECTO/` (frontend React + Vite) y `backend-tutoria/` (backend Express + Sequelize + PostgreSQL).
 
 ```
-proyecto/
-├── docs/
-│   └── planificacion.md          ← este archivo (fuente única de verdad)
-├── public/
-│   ├── favicon.svg
-│   └── icons.svg
-├── src/
-│   ├── assets/                   # imágenes, hero, logos
-│   ├── components/               # COMPONENTES COMPARTIDOS (sección 7)
-│   │   ├── Header.jsx
-│   │   ├── Footer.jsx
-│   │   ├── Presentacion.jsx
-│   │   ├── TarjetaTutor.jsx
-│   │   ├── TutoresDestacados.jsx
-│   │   ├── GrillaDisponibilidad.jsx
-│   │   ├── BadgeEstadoSesion.jsx
-│   │   ├── FiltrosActivos.jsx
-│   │   ├── Paginacion.jsx
-│   │   ├── ModalConfirmacion.jsx
-│   │   ├── EstadoVacio.jsx
-│   │   ├── CampoFormulario.jsx
-│   │   ├── Notificacion.jsx
-│   │   └── EsqueletoCarga.jsx
-│   ├── pages/                    # vistas (mapeo en sección 9)
-│   │   ├── Home.jsx              # 1.1 landing pública
-│   │   ├── Login.jsx             # 1.2
-│   │   ├── Registro.jsx          # 1.3
-│   │   ├── RecuperarPassword.jsx # 1.4
-│   │   ├── MiCuenta.jsx          # 1.5
-│   │   ├── AccesoDenegado.jsx    # 1.6 (403)
-│   │   ├── NoEncontrada.jsx      # 1.6 (404)
-│   │   ├── PerfilTutor.jsx       # 2.1 activar/desactivar + estado de ficha
-│   │   ├── MisCursos.jsx         # 2.2
-│   │   ├── Disponibilidad.jsx    # 2.3
-│   │   ├── Excepciones.jsx       # 2.4
-│   │   ├── FichaPublicaTutor.jsx # 2.5 / 3.x / 6.2 (lectura pública)
-│   │   ├── Directorio.jsx        # 3.1
-│   │   ├── DetalleTutor.jsx      # 3.2 / 3.3 (selección de bloque)
-│   │   ├── MisSesiones.jsx       # 4.2 (estudiante) / 5.3 historial (tutor)
-│   │   ├── Solicitudes.jsx       # 4.3 (tutor)
-│   │   ├── DetalleSesion.jsx     # 4.5
-│   │   ├── CerrarSesion.jsx      # 5.1
-│   │   ├── MaterialCompartido.jsx# 5.2
-│   │   ├── ResumenHoras.jsx      # 5.4
-│   │   ├── Calificar.jsx         # 6.1 (modal)
-│   │   ├── MisCalificaciones.jsx # 6.3
-│   │   ├── Ranking.jsx           # 6.4
-│   │   ├── PanelTutores.jsx      # 7.1
-│   │   ├── PanelUsuarios.jsx     # 7.3
-│   │   └── PanelTablero.jsx      # 7.4
-│   ├── context/                  # AuthContext, SesionContext, NotificacionContext
-│   ├── hooks/                    # useAuth, useTutores, useSesiones, ...
-│   ├── data/                     # datos semilla JSON (Entrega 1)
-│   ├── services/                 # Entrega 2: cliente HTTP a la API
-│   ├── routes/                   # definición de rutas + guards por rol
-│   ├── utils/                    # helpers: fechas, formatos, validaciones compartidas
-│   ├── styles/                   # tokens, estilos por vista
-│   ├── App.jsx
-│   └── main.jsx
-├── server/                       # ENTREGA 2 (backend Express)
+ProyectoTotal/
+├── PROYECTO/                         # Frontend (React + Vite)
+│   ├── docs/
+│   │   └── planificacion.md          ← este archivo (fuente única de verdad)
+│   ├── public/
+│   │   ├── favicon.svg
+│   │   ├── fonts/
+│   │   ├── img/
+│   │   └── icons.svg
 │   ├── src/
-│   │   ├── controllers/
-│   │   ├── services/
-│   │   ├── repositories/
-│   │   ├── models/
-│   │   ├── routes/
-│   │   ├── middlewares/          # auth, validación, errores
-│   │   └── config/
-│   └── .env.example              # sin credenciales reales
-├── .gitignore
-├── package.json
-├── README.md
-└── vite.config.js
+│   │   ├── assets/                   # imágenes, hero, logos
+│   │   ├── components/               # COMPONENTES COMPARTIDOS (sección 7)
+│   │   ├── pages/                    # vistas (mapeo en sección 9)
+│   │   ├── context/                  # AutenticacionProvider, SesionesProvider, TutoresContext
+│   │   ├── hooks/                    # useAutenticacion, useTutores, useSesiones, useAviso
+│   │   ├── data/                     # datos semilla JSON (Entrega 1 / respaldo)
+│   │   ├── services/                 # Entrega 2: cliente HTTP hacia backend-tutoria
+│   │   ├── utils/                    # helpers: fechas, filtros, validaciones compartidas
+│   │   ├── styles/                   # tokens, estilos por vista
+│   │   ├── App.jsx
+│   │   └── main.jsx
+│   ├── tests/                        # pruebas unitarias y de integración
+│   ├── .gitignore
+│   ├── package.json
+│   ├── README.md
+│   └── vite.config.js
+│
+└── backend-tutoria/                  # ENTREGA 2 (Backend Express + Sequelize + PostgreSQL)
+    ├── index.js                      # Arranque de servidor, conexión y sync con PostgreSQL
+    ├── app.js                        # Configuración de Express, CORS y montaje de rutas
+    ├── .env.example                  # Plantilla sin credenciales reales
+    ├── package.json
+    └── src/
+        ├── config/
+        │   └── database.js           # Instancia Sequelize conectada a PostgreSQL (.env)
+        ├── models/                   # Modelos Sequelize y centralizador relaciones.js
+        │   ├── relaciones.js
+        │   ├── Usuario.js
+        │   ├── PerfilTutor.js
+        │   ├── CursoTutor.js
+        │   └── BloqueDisponibilidad.js
+        ├── repositories/             # Acceso a datos (heredan de RepositoryBase)
+        │   └── RepositoryBase.js
+        ├── services/                 # Lógica de negocio y reglas de dominio
+        ├── controllers/              # Controladores HTTP delgados
+        ├── routes/                   # Definición de rutas REST (/api/...)
+        ├── middlewares/              # errorHandler, auth, validaciones
+        ├── data/                     # Scripts de migración y seed a PostgreSQL
+        │   ├── seedHelper.js
+        │   ├── migrate-usuarios.js
+        │   ├── migrate-perfiles-tutor.js
+        │   ├── migrate-cursos-tutor.js
+        │   ├── migrate-disponibilidad.js
+        │   └── migrate-all.js
+        └── tests/
+            └── pruebas.http          # Colección de pruebas REST
 ```
 
 ### Estrategia de ramas
@@ -469,6 +452,20 @@ Cada integrante es **dueño de sus entidades**; **nadie escribe sobre las entida
   "editableHasta": "2026-09-21"                  // 7 días tras el cierre
 }
 ```
+
+### 10.3 Esquema de tablas PostgreSQL (Sequelize — Entrega 2)
+
+Para evitar conflictos entre historias funcionales en el backend (`backend-tutoria/`), los modelos de Sequelize conservan exactamente los nombres de atributos del contrato §10.2 y se mapean a las siguientes tablas de PostgreSQL:
+
+| Modelo (`src/models/`) | Tabla PostgreSQL | Clave primaria | Relaciones principales |
+|---|---|---|---|
+| `Usuario.js` | `usuarios` | `id` (`STRING(50)`, ej. `u-001`, `u-101`) | `hasOne` `PerfilTutor`, `hasMany` `BloqueDisponibilidad`, `hasMany` `CursoTutor` |
+| `PerfilTutor.js` | `perfiles_tutor` | `id` (`INTEGER` auto) + `tutorId` (`UNIQUE` FK → `usuarios.id`) | `belongsTo` `Usuario`, `hasMany` `CursoTutor` (por `tutorId`) |
+| `CursoTutor.js` | `cursos_tutor` | `id` (`INTEGER` auto) | `belongsTo` `Usuario` / `PerfilTutor` (`tutorId` FK → `usuarios.id`) |
+| `BloqueDisponibilidad.js` | `bloques_disponibilidad` | `id` (`INTEGER` auto) | `belongsTo` `Usuario` (`tutorId` FK → `usuarios.id`) |
+
+- Los scripts `backend-tutoria/src/data/migrate-[entidad].js` migran de forma idempotente los datos semilla de `PROYECTO/src/data/tutores.json` y `PROYECTO/src/data/estudiantes.json` hacia PostgreSQL.
+- Las futuras historias (HU-4 `Sesion`, HU-5 `CierreSesion`, HU-6 `Valoracion`) deben registrar sus modelos en `backend-tutoria/src/models/relaciones.js` referenciando `usuarios.id` para `tutorId`, `estudianteId` y `autorId`.
 
 ---
 
