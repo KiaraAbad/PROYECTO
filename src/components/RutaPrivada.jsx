@@ -7,7 +7,6 @@ import {
 } from 'react-router-dom';
 
 import { useAutenticacion } from '../hooks/useAutenticacion';
-import { rutaMisSesiones } from '../utils/autenticacion';
 import Header from './Header';
 
 export default function RutaPrivada({
@@ -50,7 +49,7 @@ export default function RutaPrivada({
             Tu rol activo no permite abrir esta pantalla.
           </p>
 
-          <Link to={rutaMisSesiones(rol)}>
+          <Link to="/mis-sesiones">
             Volver a mis sesiones
           </Link>
         </section>

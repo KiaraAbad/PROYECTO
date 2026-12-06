@@ -41,9 +41,6 @@ test('el registro valida el límite de 72 bytes de la contraseña', () => {
 
 test('la redirección posterior al login respeta las rutas privadas de cada rol', () => {
   assert.equal(destinoTrasIngreso('/sesiones/TU-2026-0184/cerrar', 'tutor'), '/sesiones/TU-2026-0184/cerrar');
-  assert.equal(destinoTrasIngreso('/mis-sesiones', 'tutor'), '/sesiones');
-  assert.equal(destinoTrasIngreso('/mis-sesiones', 'estudiante'), '/mis-sesiones');
-  assert.equal(destinoTrasIngreso('/mis-sesiones/TU-2026-0184', 'tutor'), '/mis-sesiones/TU-2026-0184');
   assert.equal(destinoTrasIngreso('https://otro.example', 'tutor'), '/sesiones');
   assert.equal(destinoTrasIngreso('//otro.example', 'estudiante'), '/mis-sesiones');
   assert.equal(destinoTrasIngreso('/solicitudes', 'estudiante'), '/mis-sesiones');

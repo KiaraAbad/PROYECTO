@@ -85,19 +85,11 @@ export function validarRegistro(datos = {}) {
   return errores;
 }
 
-export function rutaMisSesiones(rol) {
-  return rol === 'tutor' ? '/sesiones' : '/mis-sesiones';
-}
-
 // Determina la pagina de destino despues del login.
 export function destinoTrasIngreso(desde, rol) {
 
   if (rol === 'coordinador') {
     return '/mi-cuenta';
-  }
-
-  if (desde === '/mis-sesiones') {
-    return rutaMisSesiones(rol);
   }
 
   if (
@@ -112,5 +104,7 @@ export function destinoTrasIngreso(desde, rol) {
     return desde;
   }
 
-  return rutaMisSesiones(rol);
+  return rol === 'tutor'
+    ? '/sesiones'
+    : '/mis-sesiones';
 }

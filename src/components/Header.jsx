@@ -1,7 +1,6 @@
 
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAutenticacion } from '../hooks/useAutenticacion';
-import { rutaMisSesiones } from '../utils/autenticacion';
 import './Header.css';
 
 function Header({ children, variante }) {
@@ -10,10 +9,7 @@ function Header({ children, variante }) {
   const { pathname } = useLocation();
   const navegar = useNavigate();
 
-  const destinoMisSesiones = rutaMisSesiones(rol);
-  const enMisSesiones = pathname === '/mis-sesiones'
-    || pathname.startsWith('/mis-sesiones/')
-    || pathname === '/sesiones'
+  const enDetalleSesiones = pathname === '/sesiones'
     || (pathname.startsWith('/sesiones/')
       && !['historial', 'resumen', 'guia', 'ayuda', 'pruebas']
         .includes(pathname.split('/')[2]));
@@ -42,7 +38,7 @@ function Header({ children, variante }) {
         ]
         : []),
 
-      { texto: 'Mis sesiones', ruta: destinoMisSesiones },
+      { texto: 'Mis sesiones', ruta: '/mis-sesiones' },
       { texto: 'Historial', ruta: '/sesiones/historial' },
 
       ...(rol === 'tutor'
@@ -68,10 +64,11 @@ function Header({ children, variante }) {
 
           {enlaces.map(enlace => {
 
-            const activo = enlace.ruta === destinoMisSesiones
-              ? enMisSesiones
-              : pathname === enlace.ruta
-                || (enlace.ruta !== '/' && pathname.startsWith(`${enlace.ruta}/`));
+            const activo =
+              (enlace.ruta === '/mis-sesiones' && enDetalleSesiones)
+              || pathname === enlace.ruta
+              || (enlace.ruta !== '/'
+                && pathname.startsWith(`${enlace.ruta}/`));
 
             return (
 
