@@ -4,8 +4,9 @@ import Header from '../components/Header';
 import Footer from '../components/Footer';
 import ErrorCampo from '../components/ErrorCampo';
 import { useAutenticacion } from '../hooks/useAutenticacion';
-import { CUENTAS_DEMO, CONTRASENA_DEMO, destinoTrasIngreso } from '../utils/autenticacion';
+import { destinoTrasIngreso } from '../utils/autenticacion';
 import '../styles/cuenta.css';
+
 
 export function Login() {
   const { usuario, rol, ingresar, aviso } = useAutenticacion();
@@ -31,7 +32,7 @@ export function Login() {
       setErrores(resultado.errores ?? {});
       if (!resultado.ok) setMensaje(resultado.mensaje ?? 'Revisa los campos indicados.');
     } catch {
-      setMensaje('No se pudo iniciar el acceso local. Inténtalo de nuevo.');
+      setMensaje('No se pudo iniciar sesión. Inténtalo de nuevo.');
     } finally { setEnviando(false); }
   }
 
@@ -55,7 +56,6 @@ export function Login() {
 
           <div className="formulario-login">
             <h2>Inicia sesión</h2>
-            <p className="cuenta-aviso">Demostración de la primera entrega. No uses tu contraseña real.</p>
             {ubicacion.state?.registroExitoso && <p role="status">Cuenta creada. Ya puedes ingresar.</p>}
             {aviso && <p className="cuenta-aviso" role="status">{aviso}</p>}
             {mensaje && <p className="cuenta-error" role="alert">{mensaje}</p>}
@@ -108,9 +108,12 @@ export function Login() {
                     Recordarme en este equipo
                   </label>
                 </div>
-                <button type="button" className="cuenta-enlace" onClick={() => setMensaje('El flujo de recuperación de contraseña está pendiente de HU-1. En esta demo usa una cuenta de prueba o recuerda la clave de tu registro local. No se envían correos.')}>
+                <Link
+                  to="/recuperar-contrasena"
+                  className="cuenta-enlace"
+                >
                   ¿Olvidaste tu contraseña?
-                </button>
+                </Link>
               </div>
 
               <button type="submit" className="boton-ingresar" disabled={enviando}>
@@ -120,17 +123,6 @@ export function Login() {
             <p className="mensaje-correo">
               Solo se admiten correos @aloe.ulima.edu.pe y @ulima.edu.pe.
             </p>
-            <details className="cuenta-demo">
-              <summary>Cuentas de prueba</summary>
-              <p>Contraseña pública de ejemplo: <code>{CONTRASENA_DEMO}</code></p>
-              {CUENTAS_DEMO.map(cuenta => <div key={cuenta.id}>
-                <p>{cuenta.etiqueta}<br /><small>{cuenta.correo}</small></p>
-                <button type="button" className="cuenta-enlace" onClick={() => {
-                  setDatos(actual => ({ ...actual, correo: cuenta.correo, contrasena: CONTRASENA_DEMO }));
-                  setErrores({}); setMensaje('');
-                }}>Usar cuenta de {cuenta.etiqueta.split(' · ')[0]}</button>
-              </div>)}
-            </details>
           </div>
         </section>
       </main>
