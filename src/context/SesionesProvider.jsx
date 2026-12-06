@@ -14,7 +14,7 @@ import {
   aceptarPropuesta, rechazarPropuesta, cancelarSesion,
 } from '../utils/reglasSesion';
 
-// La agenda y los cierres consultan una sola fuente, compartida por toda la app.
+// La agenda muestra los cierres que devuelve la API de HU-5.
 export default function SesionesProvider({ children }) {
   const [datos, setDatos] = useState(cargarDatosDemo);
   const { usuario, usuarios, rol, cambiarRol, salir, token } = useAutenticacion();
@@ -87,7 +87,7 @@ export default function SesionesProvider({ children }) {
     const nuevosDatos = crearDatosDemo();
     datosActuales.current = nuevosDatos;
     setDatos(nuevosDatos);
-    notificar('Datos de ejemplo restablecidos. Ya puedes probar otro cierre.');
+    notificar('Se restableció la agenda de ejemplo de este navegador.');
   }
 
   // La pantalla oculta los botones que no corresponden al usuario.

@@ -2,7 +2,7 @@ const BASE_URL = (
   import.meta.env.VITE_API_URL || 'http://localhost:3001/api'
 ).replace(/\/$/, '');
 
-const request = async (method, path, body, options = {}) => {
+export const request = async (method, path, body, options = {}) => {
   const headers = {
     'Content-Type': 'application/json',
     ...(options.headers || {}),

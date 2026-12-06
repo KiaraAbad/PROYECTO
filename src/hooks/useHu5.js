@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { apiHu5Activa, guardarTokenHu5, leerTokenHu5, pedirHu5 } from '../data/hu5-api';
+import { request } from '../services/api';
 import { useSesiones } from './useSesiones';
 
 export function useHu5() {
@@ -20,7 +20,7 @@ function useConsulta(ruta, token) {
   useEffect(() => {
     if (!activa) return;
     const solicitud = new AbortController();
-    pedirHu5(ruta, token, { signal: solicitud.signal }).then(datos => {
+    request('GET', '/sesiones' + ruta, undefined, { token, signal: solicitud.signal }).then(datos => {
       if (!solicitud.signal.aborted) setResultado({ clave, datos });
     }).catch(error => {
       if (!solicitud.signal.aborted) setResultado({ clave, error: mensajeError(error) });
@@ -42,10 +42,8 @@ function useConsulta(ruta, token) {
   };
 }
 
-export function useHu5Remota(usuarioId, rol, tokenEquipo, notificar) {
-  const [tokenDemo, setTokenDemo] = useState(null);
-  const token = tokenEquipo || (tokenDemo?.id === usuarioId ? tokenDemo?.valor : leerTokenHu5(usuarioId));
-  const acceso = apiHu5Activa && usuarioId && ['estudiante', 'tutor'].includes(rol);
+export function useHu5Remota(usuarioId, rol, token, notificar) {
+  const acceso = usuarioId && ['estudiante', 'tutor'].includes(rol);
   const consulta = useConsulta(acceso ? '/hu5?rol=' + rol : null, token);
   if (!acceso) return null;
 
@@ -53,7 +51,7 @@ export function useHu5Remota(usuarioId, rol, tokenEquipo, notificar) {
 
   async function modificar(codigo, ruta, method, body, exito) {
     try {
-      const sesion = await pedirHu5('/' + encodeURIComponent(codigo) + '/hu5/' + ruta, token, { method, body });
+      const sesion = await request(method, '/sesiones/' + encodeURIComponent(codigo) + '/hu5/' + ruta, body, { token });
       consulta.actualizar(sesiones => sesiones.map(anterior => anterior.codigo === codigo ? sesion : anterior));
       const mensaje = typeof exito === 'function' ? exito(sesion) : exito;
       notificar(mensaje);
@@ -61,7 +59,7 @@ export function useHu5Remota(usuarioId, rol, tokenEquipo, notificar) {
     } catch (error) {
       const mensaje = mensajeError(error);
       notificar(mensaje, 'error');
-      return { ok: false, errores: error.campos ?? {}, mensaje };
+      return { ok: false, errores: error.detalles ?? {}, mensaje };
     }
   }
 
@@ -71,14 +69,9 @@ export function useHu5Remota(usuarioId, rol, tokenEquipo, notificar) {
     obtenerUsuario: id => sesionesUsuario.find(sesion => sesion.tutorId === id)?.tutor
       ?? sesionesUsuario.find(sesion => sesion.estudianteId === id)?.estudiante,
     cargando: consulta.cargando,
-    error: consulta.error || (!token ? 'Tu cuenta necesita un token de acceso válido para consultar las tutorías.' : ''),
+    error: consulta.error || (!token ? 'Inicia sesión nuevamente para consultar las tutorías.' : ''),
     recargar: consulta.recargar,
     token,
-    configurarTokenDemo: valor => {
-      guardarTokenHu5(usuarioId, valor);
-      setTokenDemo({ id: usuarioId, valor });
-      consulta.recargar();
-    },
     guardarBorrador: (codigo, datos) => modificar(codigo, 'borrador', 'PUT', datos, 'Borrador guardado. La sesión sigue programada.'),
     cerrarSesion: (codigo, datos) => modificar(codigo, 'cierre', 'POST', datos, sesion => (
       sesion.estado === 'realizada'
