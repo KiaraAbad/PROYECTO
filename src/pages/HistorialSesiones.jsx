@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useSesiones } from '../hooks/useSesiones';
+import { useHu5 } from '../hooks/useHu5';
+import EstadoConsultaHu5 from '../components/sesiones/EstadoConsultaHu5';
 import { filtrarSesiones } from '../utils/sesiones';
 import { fechaCorta } from '../utils/presentacionSesiones';
 import { BadgeEstadoSesion, EstadoVacio, Paginacion } from '../components/sesiones/ElementosSesion';
@@ -50,7 +51,8 @@ function describirPeriodo(desde, hasta) {
 }
 
 export default function HistorialSesiones({ historial = false }) {
-  const { sesionesUsuario, rol, obtenerUsuario } = useSesiones();
+  const hu5 = useHu5();
+  const { sesionesUsuario, rol, obtenerUsuario } = hu5;
   const [curso, setCurso] = useState('');
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
@@ -115,6 +117,7 @@ export default function HistorialSesiones({ historial = false }) {
     setPagina(1);
   }
 
+  if (hu5.cargando || hu5.error) return <EstadoConsultaHu5 {...hu5} />;
   return (
     <div className="hu5-page hu5-listado-page">
       <nav className="hu5-tabs hu5-listado-tabs" aria-label="Vistas de sesiones">

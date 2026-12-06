@@ -6,6 +6,7 @@ import {
   CLAVE_ALMACEN,
 } from '../data/hu5-almacen';
 import { useAutenticacion } from '../hooks/useAutenticacion';
+import { useHu5Remota } from '../hooks/useHu5';
 import { validarCierre, validarMaterial, ventanaCierre } from '../utils/sesiones';
 import { crearCierreVacio, enriquecerSesion, actualizarRegistro, aplicarResultadoAgenda } from '../utils/estadoCompartido';
 import {
@@ -16,7 +17,7 @@ import {
 // La agenda y los cierres consultan una sola fuente, compartida por toda la app.
 export default function SesionesProvider({ children }) {
   const [datos, setDatos] = useState(cargarDatosDemo);
-  const { usuario, usuarios, rol, cambiarRol, salir } = useAutenticacion();
+  const { usuario, usuarios, rol, cambiarRol, salir, token } = useAutenticacion();
   const usuarioId = usuario?.id;
   const [notificacion, setNotificacion] = useState(null);
 
@@ -57,6 +58,25 @@ export default function SesionesProvider({ children }) {
 
   function notificar(mensaje, tipo = 'success') {
     setNotificacion({ id: crypto.randomUUID(), mensaje, tipo, usuarioId });
+  }
+
+  const hu5 = useHu5Remota(usuarioId, rol, token, notificar);
+  // El detalle de agenda muestra el cierre persistido de las sesiones compartidas.
+  const sesionesRemotas = new Map((hu5?.sesionesUsuario ?? [])
+    .filter(sesion => ['programada', 'realizada', 'no-asistio', 'cancelada'].includes(sesion.estado))
+    .map(sesion => [sesion.codigo, sesion]));
+  const codigosLocales = new Set(sesiones.map(sesion => sesion.codigo));
+  const sesionesAgenda = sesiones.map(sesion => {
+    const remota = sesionesRemotas.get(sesion.codigo);
+    if (!remota || remota.tutorId !== sesion.tutorId || remota.estudianteId !== sesion.estudianteId) return sesion;
+    return { ...sesion, ...remota, tutor: sesion.tutor ?? remota.tutor, estudiante: sesion.estudiante ?? remota.estudiante };
+  });
+  for (const remota of sesionesRemotas.values()) {
+    if (!codigosLocales.has(remota.codigo)) {
+      const tutor = { ...remota.tutor, nombreCompleto: remota.tutor.nombres + ' ' + remota.tutor.apellidos };
+      const estudiante = { ...remota.estudiante, nombreCompleto: remota.estudiante.nombres + ' ' + remota.estudiante.apellidos };
+      sesionesAgenda.push({ ...remota, tutor, estudiante });
+    }
   }
 
   function cerrarNotificacion() {
@@ -133,6 +153,9 @@ export default function SesionesProvider({ children }) {
     const operacion = operaciones[accion];
     if (!usuario || !operacion || (operacion.rol && operacion.rol !== rol)) {
       return { ok: false, error: { codigo: 'PERMISO', mensaje: 'Tu rol no permite esta acción.', campos: {} } };
+    }
+    if (accion !== 'solicitar' && sesionesRemotas.has(argumentos[0])) {
+      return { ok: false, error: { codigo: 'AGENDA', mensaje: 'Los cambios de agenda de esta sesión se gestionan mediante la API de HU-4.', campos: {} } };
     }
     // Usamos el ref para comprobar siempre el estado más reciente, incluso tras otro evento.
     const actuales = datosActuales.current;
@@ -315,6 +338,8 @@ export default function SesionesProvider({ children }) {
   const valorCompartido = {
     sesiones,
     sesionesUsuario,
+    sesionesAgenda,
+    hu5,
     usuarios,
     usuario,
     rol,

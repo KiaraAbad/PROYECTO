@@ -1,5 +1,11 @@
 # HU-5: desarrollo y cierre
 
+## Entrega 2: API y PostgreSQL
+
+Define `VITE_HU5_API_URL=http://localhost:3001` en `.env.local` antes de iniciar Vite para conectar estas pantallas a la API de HU-5. El cliente toma el token de la propiedad `token` del contexto de autenticación que integra HU-1. En Vite de desarrollo, también puedes usar las cuentas de prueba existentes y guardar su token en `/sesiones/pruebas`, siguiendo las instrucciones del [backend](https://github.com/frixsys/backend-tutoria).
+
+En modo API, el cierre, los borradores y los materiales se guardan en PostgreSQL. El historial consulta las sesiones del rol activo y el resumen consulta las horas calculadas en el servidor. Agenda muestra el resultado persistido para las sesiones compartidas por código. Sin la variable configurada queda disponible la demo de la primera entrega, descrita en el resto de esta guía.
+
 Versión para la Entrega 1: interfaz React con el acceso simulado de HU-1, la agenda de HU-4 y el desarrollo y cierre de HU-5 conectados. HU-1 aporta el usuario y rol activos; agenda y cierre comparten las sesiones. No incluye servicios web, base de datos ni autenticación de servidor. La guía de la conexión está en `docs/HU1-integracion-acceso.md`.
 
 La base de HU-4 procede de la rama `h4`, commit `9299f501345230bbef5ae3fccf2c85b153e4263c`, del repositorio del grupo. Al revisar esta integración, el 21 de octubre de 2026, el [PR #8](https://github.com/KiaraAbad/PROYECTO/pull/8) seguía abierto: integrar esa rama localmente no significa que su pull request ya esté aprobado o incorporado a `main`.

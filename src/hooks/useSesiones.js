@@ -20,8 +20,10 @@ export function useSesiones(usuarioId) {
     return contexto.operarAgenda(accion, ...argumentos);
   }
   return {
-    todas: contexto.sesiones,
-    sesiones: esUsuarioActivo ? contexto.sesionesUsuario : [],
+    todas: contexto.sesionesAgenda,
+    sesiones: esUsuarioActivo ? contexto.sesionesAgenda.filter(sesion => (
+      contexto.rol === 'tutor' ? sesion.tutorId === usuarioId : sesion.estudianteId === usuarioId
+    )) : [],
     cargando: false,
     solicitar: datos => operar('solicitar', datos),
     aceptar: codigo => operar('aceptar', codigo),
