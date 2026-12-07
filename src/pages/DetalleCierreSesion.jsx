@@ -1,6 +1,8 @@
 import { Link, useParams } from 'react-router-dom';
 import { useHu5 } from '../hooks/useHu5';
+import { useMisValoraciones } from '../hooks/useValoraciones';
 import EstadoConsultaHu5 from '../components/sesiones/EstadoConsultaHu5';
+import AccionValoracion from '../components/sesiones/AccionValoracion';
 import { BadgeEstadoSesion, EstadoVacio } from '../components/sesiones/ElementosSesion';
 import { formatearFecha, formatearFechaHora, ventanaCierre } from '../utils/sesiones';
 
@@ -9,6 +11,7 @@ export default function DetalleCierreSesion() {
   const hu5 = useHu5();
   const { obtenerSesion, obtenerUsuario, rol } = hu5;
   const sesion = obtenerSesion(codigo);
+  const valoraciones = useMisValoraciones(hu5.token, rol === 'estudiante' && sesion?.estado === 'realizada');
 
   if (hu5.cargando || hu5.error) return <EstadoConsultaHu5 {...hu5} />;
 
@@ -61,6 +64,14 @@ export default function DetalleCierreSesion() {
             <span className="hu5-label">Curso y tema</span>
             <h3>{sesion.curso.codigo} · {sesion.curso.nombre}</h3>
             <p>{sesion.tema}</p>
+            {valoraciones.datos && (
+              <AccionValoracion sesion={sesion} valoracion={valoraciones.datos.find(item => item.sesionCodigo === codigo)} />
+            )}
+            {valoraciones.error && (
+              <p role="alert">
+                {valoraciones.error} <button type="button" onClick={valoraciones.recargar}>Volver a intentar</button>
+              </p>
+            )}
           </section>
           <section className="hu5-card">
             <div className="hu5-section-heading">

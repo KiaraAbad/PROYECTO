@@ -5,9 +5,10 @@ import Footer from "../components/Footer";
 import TarjetaSesion from "../components/TarjetaSesion";
 import EstadoVacioAgenda from "../components/EstadoVacioAgenda";
 import EsqueletoSesiones from "../components/EsqueletoSesiones";
-import Notificacion from "../components/Notificacion";
+import AccionValoracion from "../components/sesiones/AccionValoracion";
 import { useSesiones } from "../hooks/useSesiones";
-import { useAviso } from "../hooks/useAviso";
+import { useHu5 } from "../hooks/useHu5";
+import { useMisValoraciones } from "../hooks/useValoraciones";
 import { ETIQUETAS_ESTADO, filtrarSesiones, separarProximasHistorial } from "../utils/reglasSesion";
 import "../styles/sesiones-comun.css";
 import "../styles/mis-sesiones.css";
@@ -16,7 +17,9 @@ function MisSesiones() {
   const { usuario, rol } = useSesiones();
   const [parametros] = useSearchParams();
   const { sesiones, cargando } = useSesiones(usuario?.id);
-  const { aviso, avisar, cerrarAviso } = useAviso();
+  const hu5 = useHu5();
+  const valoraciones = useMisValoraciones(hu5.token, rol === "estudiante");
+  const porSesion = new Map(valoraciones.datos?.map(valoracion => [valoracion.sesionCodigo, valoracion]));
 
   const [estado, setEstado] = useState("");
   const [desde, setDesde] = useState("");
@@ -43,10 +46,6 @@ function MisSesiones() {
     setHasta("");
   }
 
-
-  function calificar() {
-    avisar("info", "La calificación del tutor se habilita con la historia de valoraciones (HU-6).");
-  }
 
   function renderContenido() {
     if (cargando) return <EsqueletoSesiones cantidad={4} />;
@@ -85,7 +84,7 @@ function MisSesiones() {
           ) : (
             <div className="mis-sesiones__lista">
               {proximas.map((sesion) => (
-                <TarjetaSesion key={sesion.codigo} sesion={sesion} rol={rol} onCalificar={calificar} />
+                <TarjetaSesion key={sesion.codigo} sesion={sesion} rol={rol} />
               ))}
             </div>
           )}
@@ -105,7 +104,9 @@ function MisSesiones() {
                   sesion={sesion}
                   rol={rol}
                   compacta
-                  onCalificar={calificar}
+                  accionValoracion={valoraciones.datos && (
+                    <AccionValoracion sesion={hu5.obtenerSesion(sesion.codigo)} valoracion={porSesion.get(sesion.codigo)} />
+                  )}
                 />
               ))}
             </div>
@@ -174,14 +175,16 @@ function MisSesiones() {
           </p>
         )}
 
+        {valoraciones.error && historial.some(sesion => sesion.estado === 'realizada') && (
+          <p role="alert">
+            {valoraciones.error} <button type="button" onClick={valoraciones.recargar}>Volver a intentar</button>
+          </p>
+        )}
         {renderContenido()}
       </main>
 
       <Footer rol={rol} />
 
-      {aviso && (
-        <Notificacion tipo={aviso.tipo} mensaje={aviso.mensaje} accion={aviso.accion} onCerrar={cerrarAviso} />
-      )}
     </div>
   );
 }

@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useHu5 } from '../hooks/useHu5';
+import { useMisValoraciones } from '../hooks/useValoraciones';
 import EstadoConsultaHu5 from '../components/sesiones/EstadoConsultaHu5';
+import AccionValoracion from '../components/sesiones/AccionValoracion';
 import { filtrarSesiones } from '../utils/sesiones';
 import { fechaCorta } from '../utils/presentacionSesiones';
 import { BadgeEstadoSesion, EstadoVacio, Paginacion } from '../components/sesiones/ElementosSesion';
@@ -59,6 +61,8 @@ export default function HistorialSesiones({ historial = false }) {
   const [estado, setEstado] = useState('');
   const [pagina, setPagina] = useState(1);
   const esTutor = rol === 'tutor';
+  const valoraciones = useMisValoraciones(hu5.token, historial && rol === 'estudiante');
+  const porSesion = new Map(valoraciones.datos?.map(valoracion => [valoracion.sesionCodigo, valoracion]));
   const rangoInvalido = Boolean(desde && hasta && desde > hasta);
 
   // Un código único por curso evita repetir opciones del selector.
@@ -217,6 +221,11 @@ export default function HistorialSesiones({ historial = false }) {
 
       {!rangoInvalido && (
         <section aria-label={historial ? 'Historial de tus tutorías' : 'Tus tutorías programadas'}>
+          {valoraciones.error && (
+            <p role="alert">
+              {valoraciones.error} <button type="button" onClick={valoraciones.recargar}>Volver a intentar</button>
+            </p>
+          )}
           {!historial && (
             <p className="hu5-help hu5-listado-aviso">También se incluyen sesiones pasadas que aún están pendientes de cierre.</p>
           )}
@@ -273,6 +282,9 @@ export default function HistorialSesiones({ historial = false }) {
                           >
                             Ver detalle
                           </Link>
+                          {valoraciones.datos && sesion.estado === 'realizada' && (
+                            <div><AccionValoracion sesion={sesion} valoracion={porSesion.get(sesion.codigo)} /></div>
+                          )}
                         </td>
                       </tr>
                     ))}
