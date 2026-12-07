@@ -1,8 +1,9 @@
-import { useState } from "react";
+
+import { useState, useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
-import { useTutores } from "../hooks/useTutores";
+import { useTutores, useTutoresContext } from "../hooks/useTutores";
 import { useAutenticacion } from "../hooks/useAutenticacion";
 import "../styles/mis-cursos-tutor.css";
 
@@ -16,24 +17,74 @@ const CURSO_VACIO = {
 function MisCursosTutor() {
   const { id } = useParams();
   const { usuario } = useAutenticacion();
-  const { tutores, cargando, actualizarTutor } = useTutores();
 
+  const { miPerfil, cargando } = useTutores();
+
+  const {
+    listarCursos,
+    crearCurso,
+    actualizarCurso,
+    eliminarCurso,
+  } = useTutoresContext();
+
+  const [cursos, setCursos] = useState([]);
   const [formulario, setFormulario] = useState(CURSO_VACIO);
   const [codigoOriginal, setCodigoOriginal] = useState(null);
   const [mensaje, setMensaje] = useState("");
+  const [guardando, setGuardando] = useState(false);
+  const [cargandoCursos, setCargandoCursos] = useState(false);
 
   const tutor =
-    tutores.find((item) => item.id === (id || usuario?.id || "u-001")) || null;
+    miPerfil &&
+    (!id || String(id) === String(miPerfil.id)) &&
+    (!usuario?.id || String(usuario.id) === String(miPerfil.id))
+      ? miPerfil
+      : null;
 
-  const cursos = tutor?.perfilTutor?.cursos || [];
+  useEffect(() => {
+    if (!tutor?.id) return;
+
+    let activo = true;
+
+    async function cargarCursos() {
+      setCargandoCursos(true);
+
+      try {
+        const resultado = await listarCursos();
+
+        if (activo) {
+          setCursos(Array.isArray(resultado) ? resultado : []);
+        }
+      } catch (error) {
+        if (activo) {
+          setMensaje(error.message || "No se pudieron cargar los cursos.");
+        }
+      } finally {
+        if (activo) {
+          setCargandoCursos(false);
+        }
+      }
+    }
+
+    cargarCursos();
+
+    return () => {
+      activo = false;
+    };
+  }, [tutor?.id]);
 
   function cambiarCampo(evento) {
     const { name, value } = evento.target;
-    setFormulario((actual) => ({ ...actual, [name]: value }));
+
+    setFormulario((actual) => ({
+      ...actual,
+      [name]: value,
+    }));
+
     setMensaje("");
   }
 
-  function guardarCurso(evento) {
+  async function guardarCurso(evento) {
     evento.preventDefault();
 
     if (!tutor) return;
@@ -58,31 +109,47 @@ function MisCursosTutor() {
       return;
     }
 
-    const nuevoCurso = {
+    const datos = {
       codigo,
       nombre,
       nivel: formulario.nivel,
       experiencia,
     };
 
-    const nuevosCursos =
-      codigoOriginal === null
-        ? [...cursos, nuevoCurso]
-        : cursos.map((curso) =>
-            curso.codigo === codigoOriginal ? nuevoCurso : curso
-          );
+    setGuardando(true);
+    setMensaje("");
 
-    actualizarTutor(tutor.id, {
-      perfilTutor: { cursos: nuevosCursos },
-    });
+    try {
+      if (codigoOriginal === null) {
+        const nuevoCurso = await crearCurso(datos);
 
-    setFormulario(CURSO_VACIO);
-    setCodigoOriginal(null);
-    setMensaje(
-      codigoOriginal === null
-        ? "Curso registrado correctamente."
-        : "Curso actualizado correctamente."
-    );
+        setCursos((actuales) => [...actuales, nuevoCurso]);
+
+        setMensaje("Curso registrado correctamente.");
+      } else {
+        const cursoActualizado = await actualizarCurso(
+          codigoOriginal,
+          datos
+        );
+
+        setCursos((actuales) =>
+          actuales.map((curso) =>
+            curso.codigo === codigoOriginal
+              ? cursoActualizado
+              : curso
+          )
+        );
+
+        setMensaje("Curso actualizado correctamente.");
+      }
+
+      setFormulario(CURSO_VACIO);
+      setCodigoOriginal(null);
+    } catch (error) {
+      setMensaje(error.message || "No se pudo guardar el curso.");
+    } finally {
+      setGuardando(false);
+    }
   }
 
   function editarCurso(curso) {
@@ -95,6 +162,7 @@ function MisCursosTutor() {
 
     setCodigoOriginal(curso.codigo);
     setMensaje("");
+
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -104,31 +172,36 @@ function MisCursosTutor() {
     setMensaje("");
   }
 
-  function eliminarCurso(curso) {
-    if (!tutor) return;
-
+  async function eliminarCursoSeleccionado(curso) {
     const confirmar = window.confirm(
       `¿Seguro que deseas eliminar el curso ${curso.nombre} (${curso.codigo})?`
     );
 
     if (!confirmar) return;
 
-    actualizarTutor(tutor.id, {
-      perfilTutor: {
-        cursos: cursos.filter(
-          (item) => item.codigo !== curso.codigo
-        ),
-      },
-    });
+    setGuardando(true);
+    setMensaje("");
 
-    if (codigoOriginal === curso.codigo) {
-      cancelarEdicion();
+    try {
+      await eliminarCurso(curso.codigo);
+
+      setCursos((actuales) =>
+        actuales.filter((item) => item.codigo !== curso.codigo)
+      );
+
+      if (codigoOriginal === curso.codigo) {
+        cancelarEdicion();
+      }
+
+      setMensaje("Curso eliminado correctamente.");
+    } catch (error) {
+      setMensaje(error.message || "No se pudo eliminar el curso.");
+    } finally {
+      setGuardando(false);
     }
-
-    setMensaje("Curso eliminado correctamente.");
   }
 
-  if (cargando) {
+  if (cargando || (!tutor && usuario)) {
     return (
       <div className="mis-cursos-tutor">
         <Header />
@@ -207,6 +280,7 @@ function MisCursosTutor() {
                   placeholder="Ej. MA101"
                   maxLength={20}
                   required
+                  disabled={guardando}
                 />
               </div>
 
@@ -220,6 +294,7 @@ function MisCursosTutor() {
                   placeholder="Ej. Cálculo I"
                   maxLength={100}
                   required
+                  disabled={guardando}
                 />
               </div>
 
@@ -230,6 +305,7 @@ function MisCursosTutor() {
                   name="nivel"
                   value={formulario.nivel}
                   onChange={cambiarCampo}
+                  disabled={guardando}
                 >
                   <option value="basico">Básico</option>
                   <option value="intermedio">Intermedio</option>
@@ -250,6 +326,7 @@ function MisCursosTutor() {
                   maxLength={300}
                   rows={3}
                   required
+                  disabled={guardando}
                 />
               </div>
             </div>
@@ -258,10 +335,13 @@ function MisCursosTutor() {
               <button
                 type="submit"
                 className="mis-cursos-tutor__boton es-primario"
+                disabled={guardando}
               >
-                {codigoOriginal === null
-                  ? "Registrar curso"
-                  : "Guardar cambios"}
+                {guardando
+                  ? "Guardando..."
+                  : codigoOriginal === null
+                    ? "Registrar curso"
+                    : "Guardar cambios"}
               </button>
 
               {codigoOriginal !== null && (
@@ -269,6 +349,7 @@ function MisCursosTutor() {
                   type="button"
                   className="mis-cursos-tutor__boton es-secundario"
                   onClick={cancelarEdicion}
+                  disabled={guardando}
                 >
                   Cancelar edición
                 </button>
@@ -289,12 +370,16 @@ function MisCursosTutor() {
               <h2>Mis cursos registrados</h2>
               <p>
                 {cursos.length}{" "}
-                {cursos.length === 1 ? "curso registrado" : "cursos registrados"}
+                {cursos.length === 1
+                  ? "curso registrado"
+                  : "cursos registrados"}
               </p>
             </div>
           </div>
 
-          {cursos.length === 0 ? (
+          {cargandoCursos ? (
+            <p>Cargando cursos...</p>
+          ) : cursos.length === 0 ? (
             <div className="mis-cursos-tutor__vacio">
               <h3>Aún no has registrado cursos</h3>
               <p>Utiliza el formulario para agregar tu primer curso.</p>
@@ -318,7 +403,9 @@ function MisCursosTutor() {
                       {curso.nivel || "No especificado"}
                     </span>
 
-                    <p>{curso.experiencia || "Sin experiencia descrita."}</p>
+                    <p>
+                      {curso.experiencia || "Sin experiencia descrita."}
+                    </p>
                   </div>
 
                   <div className="mis-cursos-tutor__curso-acciones">
@@ -326,6 +413,7 @@ function MisCursosTutor() {
                       type="button"
                       className="mis-cursos-tutor__boton es-secundario"
                       onClick={() => editarCurso(curso)}
+                      disabled={guardando}
                     >
                       Editar
                     </button>
@@ -333,7 +421,8 @@ function MisCursosTutor() {
                     <button
                       type="button"
                       className="mis-cursos-tutor__boton es-peligro"
-                      onClick={() => eliminarCurso(curso)}
+                      onClick={() => eliminarCursoSeleccionado(curso)}
+                      disabled={guardando}
                     >
                       Eliminar
                     </button>
@@ -345,8 +434,8 @@ function MisCursosTutor() {
         </section>
 
         <p className="mis-cursos-tutor__nota">
-          Los cambios se guardan en el estado compartido y en el almacenamiento
-          local del navegador para esta demostración.
+          Los cambios se guardan en el servidor y se reflejan en tu ficha
+          pública de tutor.
         </p>
       </main>
 

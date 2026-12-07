@@ -1,5 +1,7 @@
+
 import { useState, useEffect, useContext } from "react";
 import { TutoresContext } from "../context/TutoresContext.js";
+import { useAutenticacion } from "./useAutenticacion";
 import tutoresService from "../services/tutoresService.js";
 
 const OPCIONES_VACIAS = {
@@ -11,29 +13,63 @@ const OPCIONES_VACIAS = {
 
 export function useTutoresContext() {
   const contexto = useContext(TutoresContext);
+
   if (!contexto) {
     throw new Error(
       "useTutoresContext debe utilizarse dentro de TutoresProvider"
     );
   }
+
   return contexto;
 }
 
 export function useTutores() {
-  const { tutores, actualizarTutor } = useTutoresContext();
-  const [cargando, setCargando] = useState(true);
+  const contexto = useTutoresContext();
+  const { usuario, rol } = useAutenticacion();
+
+  const {
+    tutores,
+    actualizarTutor,
+    cargarMiPerfil,
+    miPerfil,
+    cargando,
+    error,
+  } = contexto;
+
+  const [cargandoPerfil, setCargandoPerfil] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setCargando(false);
-    }, 600);
+    if (!usuario || rol !== "tutor") {
+      setCargandoPerfil(false);
+      return undefined;
+    }
 
-    return () => clearTimeout(timer);
-  }, []);
+    let activo = true;
+
+    setCargandoPerfil(true);
+
+    cargarMiPerfil()
+      .catch((error) => {
+        if (error.status !== 404) {
+          console.error("Error al cargar el perfil del tutor:", error);
+        }
+      })
+      .finally(() => {
+        if (activo) {
+          setCargandoPerfil(false);
+        }
+      });
+
+    return () => {
+      activo = false;
+    };
+  }, [usuario?.id, rol]);
 
   return {
     tutores,
-    cargando,
+    miPerfil,
+    cargando: cargando || cargandoPerfil,
+    error,
     actualizarTutor,
   };
 }
@@ -96,6 +132,7 @@ export function useDirectorioTutores({
       })
       .catch((error) => {
         if (error.name === "AbortError") return;
+
         setEstado((prev) => ({
           ...prev,
           clave: claveSolicitada,
@@ -130,6 +167,7 @@ export function useDirectorioTutores({
 
 export function useTutorDetalle(id) {
   const claveSolicitada = id ? String(id) : "__sin_id__";
+
   const [estado, setEstado] = useState({
     clave: null,
     tutor: null,
@@ -154,6 +192,7 @@ export function useTutorDetalle(id) {
       })
       .catch((error) => {
         if (error.name === "AbortError") return;
+
         setEstado({
           clave: claveSolicitada,
           tutor: null,
@@ -179,6 +218,7 @@ export function useTutorDetalle(id) {
 export function useDisponibilidadTutor(id, semana = 0, habilitado = true) {
   const claveSolicitada =
     habilitado && id ? `${id}|${semana}` : "__deshabilitado__";
+
   const [estado, setEstado] = useState({
     clave: null,
     disponibilidad: null,
@@ -205,6 +245,7 @@ export function useDisponibilidadTutor(id, semana = 0, habilitado = true) {
       })
       .catch((error) => {
         if (error.name === "AbortError") return;
+
         setEstado({
           clave: claveSolicitada,
           disponibilidad: null,
