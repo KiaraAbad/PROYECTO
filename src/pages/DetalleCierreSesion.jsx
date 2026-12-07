@@ -1,19 +1,20 @@
 import { Link, useParams } from 'react-router-dom';
-import { useCierreSesiones } from '../hooks/useCierreSesiones';
-import { useMisValoraciones } from '../hooks/useValoraciones';
+import { useAutenticacion } from '../hooks/useAutenticacion';
+import { useDetalleCierreRemoto } from '../hooks/useCierreSesiones';
 import EstadoConsultaCierres from '../components/sesiones/EstadoConsultaCierres';
-import AccionValoracion from '../components/sesiones/AccionValoracion';
+import ValoracionSesion from '../components/sesiones/ValoracionSesion';
 import { BadgeEstadoSesion, EstadoVacio } from '../components/sesiones/ElementosSesion';
 import { formatearFecha, formatearFechaHora, ventanaCierre } from '../utils/sesiones';
 
 export default function DetalleCierreSesion() {
   const { codigo } = useParams();
-  const cierres = useCierreSesiones();
-  const { obtenerSesion, obtenerUsuario, rol } = cierres;
-  const sesion = obtenerSesion(codigo);
-  const valoraciones = useMisValoraciones(cierres.token, rol === 'estudiante' && sesion?.estado === 'realizada');
+  const { rol, token } = useAutenticacion();
+  const detalle = useDetalleCierreRemoto(codigo, rol, token);
+  const sesion = detalle.datos;
 
-  if (cierres.cargando || cierres.error) return <EstadoConsultaCierres {...cierres} />;
+  if (detalle.cargando || (detalle.error && detalle.codigoError !== 404)) {
+    return <EstadoConsultaCierres {...detalle} />;
+  }
 
   if (!sesion) {
     return (
@@ -25,9 +26,7 @@ export default function DetalleCierreSesion() {
     );
   }
 
-  const cierre = sesion.cierre;
-  const tutor = obtenerUsuario(sesion.tutorId);
-  const estudiante = obtenerUsuario(sesion.estudianteId);
+  const { cierre, tutor, estudiante } = sesion;
   const ventana = ventanaCierre(sesion);
   const mensajeSinCierre = sesion.estado === 'cancelada'
     ? 'La sesión fue cancelada. No tiene horas realizadas.'
@@ -47,6 +46,7 @@ export default function DetalleCierreSesion() {
         </div>
         <p className="hu5-lead">{formatearFecha(sesion.fecha)} · {sesion.horaInicio} a {sesion.horaFin} · {sesion.modalidad}</p>
       </div>
+      <ValoracionSesion sesion={sesion} rol={rol} token={token} />
       <div className="hu5-page-grid">
         <div className="hu5-stack">
           <section className="hu5-card">
@@ -64,14 +64,6 @@ export default function DetalleCierreSesion() {
             <span className="hu5-label">Curso y tema</span>
             <h3>{sesion.curso.codigo} · {sesion.curso.nombre}</h3>
             <p>{sesion.tema}</p>
-            {valoraciones.datos && (
-              <AccionValoracion sesion={sesion} valoracion={valoraciones.datos.find(item => item.sesionCodigo === codigo)} />
-            )}
-            {valoraciones.error && (
-              <p role="alert">
-                {valoraciones.error} <button type="button" onClick={valoraciones.recargar}>Volver a intentar</button>
-              </p>
-            )}
           </section>
           <section className="hu5-card">
             <div className="hu5-section-heading">

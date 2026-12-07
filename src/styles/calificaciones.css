@@ -24,6 +24,27 @@
   margin-top: 6px;
 }
 
+.valoracion-panel {
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.valoracion-panel h2 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.valoracion-panel p {
+  margin: 0;
+}
+
+.valoracion-panel .valoracion-estado {
+  max-width: none;
+}
+
 .valoracion-estado {
   display: block;
   max-width: 20ch;

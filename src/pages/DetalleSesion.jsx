@@ -9,6 +9,8 @@ import ModalProponerHorario from "../components/ModalProponerHorario";
 import EstadoVacioAgenda from "../components/EstadoVacioAgenda";
 import EsqueletoSesiones from "../components/EsqueletoSesiones";
 import Notificacion from "../components/Notificacion";
+import ValoracionSesion from "../components/sesiones/ValoracionSesion";
+import { useAutenticacion } from "../hooks/useAutenticacion";
 import { useSesiones } from "../hooks/useSesiones";
 import { useAviso } from "../hooks/useAviso";
 import {
@@ -28,6 +30,7 @@ function DetalleSesion() {
   const { codigo } = useParams();
   const navigate = useNavigate();
   const { usuario, rol } = useSesiones();
+  const { token } = useAutenticacion();
 
   const {
     sesiones,
@@ -176,6 +179,8 @@ function DetalleSesion() {
           <p className="detalle-sesion__ayuda-cierre">{cierre.motivo}</p>
         )}
       </div>
+
+      <ValoracionSesion sesion={sesion} rol={rol} token={token} />
 
       <div className="detalle-sesion__acciones">
         <Link to={`/sesiones/${sesion.codigo}`} className="sesion-btn sesion-btn--contorno">

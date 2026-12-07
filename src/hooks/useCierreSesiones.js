@@ -25,7 +25,7 @@ function useConsulta(ruta, token) {
     request('GET', '/sesiones' + ruta, undefined, { token, signal: solicitud.signal }).then((datos) => {
       if (!solicitud.signal.aborted) setResultado({ clave, datos });
     }).catch((error) => {
-      if (!solicitud.signal.aborted) setResultado({ clave, error: mensajeError(error) });
+      if (!solicitud.signal.aborted) setResultado({ clave, error: mensajeError(error), codigoError: error.status });
     });
     return () => solicitud.abort();
   }, [activa, ruta, token, clave]);
@@ -34,6 +34,7 @@ function useConsulta(ruta, token) {
   return {
     datos: actual?.datos,
     error: actual?.error,
+    codigoError: actual?.codigoError,
     cargando: activa && !actual,
     recargar: () => setIntento((anterior) => anterior + 1),
     actualizar: (cambiar) => setResultado((anterior) => (
@@ -42,6 +43,13 @@ function useConsulta(ruta, token) {
         : anterior
     )),
   };
+}
+
+export function useDetalleCierreRemoto(codigo, rol, token) {
+  const ruta = codigo && ['estudiante', 'tutor'].includes(rol)
+    ? `/${encodeURIComponent(codigo)}/hu5?rol=${rol}`
+    : null;
+  return useConsulta(ruta, token);
 }
 
 export function useCierreSesionesRemoto(usuarioId, rol, token, notificar) {
