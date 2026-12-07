@@ -226,6 +226,9 @@ export default function HistorialSesiones({ historial = false }) {
               {valoraciones.error} <button type="button" onClick={valoraciones.recargar}>Volver a intentar</button>
             </p>
           )}
+          {historial && esTutor && resultados.some(sesion => sesion.estado === 'realizada') && (
+            <p className="hu5-help hu5-listado-aviso">La calificación la registra el estudiante desde su propio historial.</p>
+          )}
           {!historial && (
             <p className="hu5-help hu5-listado-aviso">También se incluyen sesiones pasadas que aún están pendientes de cierre.</p>
           )}
@@ -282,8 +285,16 @@ export default function HistorialSesiones({ historial = false }) {
                           >
                             Ver detalle
                           </Link>
-                          {valoraciones.datos && sesion.estado === 'realizada' && (
-                            <div><AccionValoracion sesion={sesion} valoracion={porSesion.get(sesion.codigo)} /></div>
+                          {rol === 'estudiante' && sesion.estado === 'realizada' && (valoraciones.datos || valoraciones.cargando) && (
+                            <div className="valoracion-en-historial">
+                              <AccionValoracion
+                                sesion={sesion}
+                                valoracion={porSesion.get(sesion.codigo)}
+                                consultando={valoraciones.cargando}
+                                token={cierres.token}
+                                onCalificada={(creada) => valoraciones.actualizar(anteriores => [...anteriores, creada])}
+                              />
+                            </div>
                           )}
                         </td>
                       </tr>

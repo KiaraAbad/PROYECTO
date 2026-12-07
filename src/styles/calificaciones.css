@@ -20,6 +20,176 @@
   color: var(--text-muted);
 }
 
+.valoracion-en-historial {
+  margin-top: 6px;
+}
+
+.valoracion-estado {
+  display: block;
+  max-width: 20ch;
+  color: var(--text-muted);
+  white-space: normal;
+}
+
+.valoracion-boton,
+.valoracion-accion-secundaria {
+  display: inline-block;
+  border: 0;
+  border-radius: 6px;
+  padding: 7px 12px;
+  cursor: pointer;
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.valoracion-boton {
+  background: var(--primary);
+  color: #fff;
+}
+
+.valoracion-boton:hover {
+  background: var(--primary-dark);
+}
+
+.valoracion-enlace,
+.valoracion-accion-secundaria {
+  color: var(--primary);
+}
+
+.valoracion-accion-secundaria {
+  background: transparent;
+}
+
+.valoracion-boton:disabled,
+.valoracion-accion-secundaria:disabled {
+  opacity: .6;
+  cursor: default;
+}
+
+.valoracion-dialogo {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(440px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  padding: 20px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-card);
+  white-space: normal;
+}
+
+.valoracion-dialogo::backdrop {
+  background: rgb(27 26 52 / 50%);
+}
+
+.valoracion-dialogo header,
+.valoracion-acciones,
+.valoracion-aspecto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.valoracion-dialogo h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.valoracion-sesion {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--primary-soft);
+}
+
+.valoracion-sesion span,
+.valoracion-formulario small,
+.valoracion-general > span {
+  color: var(--text-muted);
+  font-size: .8rem;
+}
+
+.valoracion-formulario fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.valoracion-general {
+  display: grid;
+  justify-items: center;
+  margin-bottom: 10px;
+}
+
+.valoracion-puntaje {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.valoracion-estrella {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 26px;
+  color: #7c768c;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.valoracion-general .valoracion-estrella {
+  width: 36px;
+  height: 38px;
+  font-size: 1.6rem;
+}
+
+.valoracion-estrella input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.valoracion-estrella:has(input:focus-visible) {
+  outline: 2px solid var(--primary);
+  border-radius: 4px;
+}
+
+.valoracion-estrella.activa {
+  color: #a76008;
+}
+
+.valoracion-formulario label[for] {
+  display: block;
+  margin: 12px 0 4px;
+}
+
+.valoracion-formulario textarea {
+  width: 100%;
+  padding: 8px;
+  resize: vertical;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.valoracion-acciones {
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
 .filtros-busqueda input {
   width: 100%;
   margin-bottom: 25px;
@@ -148,61 +318,6 @@
   filter: brightness(0.9);
 }
 
-.formulario-reseña {
-  padding: 24px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-}
-
-.formulario-reseña .campo {
-  margin-bottom: 20px;
-}
-
-.formulario-reseña .campo label,
-.campo-aspecto label {
-  display: block;
-  margin-bottom: 8px;
-  color: var(--text);
-  font-weight: 600;
-}
-
-.formulario-reseña .campo select,
-.formulario-reseña .campo textarea,
-.campo-aspecto input {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  font: inherit;
-}
-
-.formulario-reseña .campo textarea {
-  resize: vertical;
-}
-
-.aspectos-fieldset {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  margin: 0 0 20px;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg);
-}
-
-.aspectos-fieldset legend {
-  padding: 0 6px;
-  color: var(--text);
-  font-weight: 600;
-}
-
-.campo-aspecto input {
-  max-width: 100px;
-}
-
 .estado-vacio {
   padding: 30px;
   color: var(--text-muted);
@@ -225,9 +340,6 @@
     flex-direction: column;
   }
 
-  .aspectos-fieldset {
-    grid-template-columns: 1fr;
-  }
 }
 
 .mis-calificaciones-page {

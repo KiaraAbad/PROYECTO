@@ -109,6 +109,11 @@
   color: var(--text-muted);
 }
 
+.tarjeta-tutor-mockup__resenas {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
 .tarjeta-tutor-mockup__modalidad {
   color: var(--text-muted);
 }

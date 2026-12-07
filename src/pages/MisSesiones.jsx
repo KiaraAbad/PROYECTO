@@ -104,6 +104,9 @@ function MisSesiones() {
           <h2 id="titulo-historial" className="mis-sesiones__seccion-titulo">
             Historial
           </h2>
+          {rol === 'tutor' && historial.some(sesion => sesion.estado === 'realizada') && (
+            <p className="mis-sesiones__vacio-seccion">La calificación la registra el estudiante desde su propio historial.</p>
+          )}
           {historial.length === 0 ? (
             <p className="mis-sesiones__vacio-seccion">Todavía no hay sesiones en tu historial con estos filtros.</p>
           ) : (
@@ -114,8 +117,14 @@ function MisSesiones() {
                   sesion={sesion}
                   rol={rol}
                   compacta
-                  accionValoracion={valoraciones.datos && (
-                    <AccionValoracion sesion={cierres.obtenerSesion(sesion.codigo)} valoracion={porSesion.get(sesion.codigo)} />
+                  accionValoracion={sesion.estado === 'realizada' && (valoraciones.datos || valoraciones.cargando) && (
+                    <AccionValoracion
+                      sesion={sesion}
+                      valoracion={porSesion.get(sesion.codigo)}
+                      consultando={valoraciones.cargando || cierres.cargando}
+                      token={cierres.token}
+                      onCalificada={(creada) => valoraciones.actualizar(anteriores => [...anteriores, creada])}
+                    />
                   )}
                 />
               ))}

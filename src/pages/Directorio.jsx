@@ -3,6 +3,7 @@ import { useDirectorioTutores } from "../hooks/useTutores";
 import { useAutenticacion } from "../hooks/useAutenticacion";
 import { useConsultaValoraciones } from "../hooks/useValoraciones";
 import { rutasValoraciones } from "../services/valoracionesService";
+import { rutaResenasTutor } from "../utils/valoraciones";
 import { Link, useSearchParams } from "react-router-dom";
 
 import Header from "../components/Header";
@@ -296,6 +297,7 @@ function Directorio() {
                         cursos={tutor.perfilTutor?.cursos ?? []}
                         promedio={tutor.perfilTutor?.promedio ?? 0}
                         totalResenas={tutor.perfilTutor?.totalResenas ?? 0}
+                        cursoResenas={filtrosAplicados.curso}
                         modalidad={tutor.perfilTutor?.modalidad ?? "remota"}
                         fotoUrl={tutor.fotoUrl}
                       />
@@ -416,9 +418,13 @@ function Directorio() {
                       <strong className="directorio-ranking__promedio">
                         {promedio.toFixed(1)}
                       </strong>
-                      <span className="directorio-ranking__total">
+                      <Link
+                        className="directorio-ranking__total"
+                        to={rutaResenasTutor(tutor.id, cursoRanking)}
+                        aria-label={`Ver reseñas de ${nombre} (${perfil.totalResenas})`}
+                      >
                         {perfil.totalResenas} calificaciones
-                      </span>
+                      </Link>
                     </li>
                   );
                 })}

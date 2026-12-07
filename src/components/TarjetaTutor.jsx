@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { rutaResenasTutor } from "../utils/valoraciones";
 import "./TarjetaTutor.css";
 
 function formatearCarrera(carrera = "") {
@@ -16,6 +17,7 @@ function TarjetaTutor({
   promedio = 0,
   totalResenas,
   totalSesiones,
+  cursoResenas,
   modalidad = "remota",
   fotoUrl,
   variante = "directorio", // "directorio" | "destacado"
@@ -86,9 +88,17 @@ function TarjetaTutor({
               {Number(promedio).toFixed(1)}
             </strong>
             <span className="tarjeta-tutor-mockup__separador">·</span>
-            <span className="tarjeta-tutor-mockup__sesiones">
-              {cantidadResenas} {etiquetaResenas}
-            </span>
+            {esDestacado ? (
+              <span className="tarjeta-tutor-mockup__sesiones">{cantidadResenas} {etiquetaResenas}</span>
+            ) : (
+              <Link
+                className="tarjeta-tutor-mockup__resenas"
+                to={rutaResenasTutor(id, cursoResenas)}
+                aria-label={`Ver reseñas de ${nombre} (${cantidadResenas})`}
+              >
+                {cantidadResenas} {etiquetaResenas}
+              </Link>
+            )}
           </>
         ) : (
           <span className="tarjeta-tutor-mockup__sesiones">Sin reseñas</span>

@@ -11,11 +11,18 @@ export function formatearFechaValoracion(fecha, conHora = false) {
 }
 
 export function puedeCalificar(sesion, ahora = Date.now()) {
+  return motivoParaNoCalificar(sesion, ahora) === null;
+}
+
+export function motivoParaNoCalificar(sesion, ahora = Date.now()) {
   const cierre = sesion?.cierre;
   const fecha = Date.parse(cierre?.cerradoEn);
-  return sesion?.estado === 'realizada' && cierre?.finalizado === true && cierre.estadoFinal === 'realizada'
-    && cierre.asistenciaEstudiante && cierre.asistenciaTutor
-    && fecha <= ahora && ahora <= fecha + SIETE_DIAS;
+  if (sesion?.estado !== 'realizada' || cierre?.finalizado !== true
+    || cierre.estadoFinal !== 'realizada' || !cierre.asistenciaEstudiante
+    || !cierre.asistenciaTutor || !Number.isFinite(fecha) || fecha > ahora) {
+    return 'Se requiere un cierre con ambas asistencias registradas.';
+  }
+  return ahora > fecha + SIETE_DIAS ? 'Venció el plazo de 7 días.' : null;
 }
 
 export function valoracionVigente(editableHasta, ahora = Date.now()) {
@@ -24,4 +31,9 @@ export function valoracionVigente(editableHasta, ahora = Date.now()) {
 
 export function rutaCalificar(codigo) {
   return `/calificar?codigo=${encodeURIComponent(codigo)}`;
+}
+
+export function rutaResenasTutor(id, curso) {
+  const ruta = `/tutor/${encodeURIComponent(id)}`;
+  return curso ? `${ruta}?${new URLSearchParams({ curso })}` : ruta;
 }

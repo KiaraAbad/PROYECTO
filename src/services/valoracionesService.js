@@ -12,6 +12,7 @@ function conFiltros(ruta, filtros) {
 
 export const rutasValoraciones = {
   propias: `${base}/mis-calificaciones`,
+  recibidas: `${base}/resenas-recibidas`,
   resenas: (tutorId, puntaje) => conFiltros(
     `${base}/tutores/${encodeURIComponent(tutorId)}/resenas`, { puntaje },
   ),

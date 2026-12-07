@@ -437,6 +437,10 @@ function MiPerfilTutor() {
           </div>
 
           <div className="mi-perfil-tutor__navegacion">
+            <Link to="/resenas-recibidas" className="mi-perfil-tutor__enlace">
+              Reseñas recibidas
+            </Link>
+
             <Link
               to={`/mis-cursos-tutor/${tutor.id}`}
               className="mi-perfil-tutor__enlace"

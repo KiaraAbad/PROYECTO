@@ -1,18 +1,25 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import EstrellasRating from '../components/EstrellasRating';
+import { useAutenticacion } from '../hooks/useAutenticacion';
 import { useConsultaValoraciones } from '../hooks/useValoraciones';
 import { rutasValoraciones } from '../services/valoracionesService';
 import { formatearFechaValoracion } from '../utils/valoraciones';
 import '../styles/ficha-resenas.css';
 
-export default function FichaTutorReseñas() {
+export default function FichaTutorReseñas({ propias = false }) {
   const { id } = useParams();
+  const { token } = useAutenticacion();
+  const [parametros, setParametros] = useSearchParams();
+  const filtroCurso = parametros.get('curso') ?? '';
   const [filtroPuntaje, setFiltroPuntaje] = useState('');
-  const resumen = useConsultaValoraciones(rutasValoraciones.resenas(id));
-  const filtradas = useConsultaValoraciones(filtroPuntaje ? rutasValoraciones.resenas(id, filtroPuntaje) : null);
+  const resumen = useConsultaValoraciones(
+    propias ? rutasValoraciones.recibidas : rutasValoraciones.resenas(id),
+    propias ? token : undefined,
+  );
+  const directorio = filtroCurso ? `/tutores?${new URLSearchParams({ curso: filtroCurso })}` : '/tutores';
 
   if (!resumen.datos) {
     return (
@@ -30,7 +37,9 @@ export default function FichaTutorReseñas() {
                   <button type="button" onClick={resumen.recargar}>Volver a intentar</button>
                 </>
               )}
-              <Link to="/tutores">Volver al directorio</Link>
+              {propias
+                ? <Link to="/mi-perfil-tutor">Volver a mi perfil</Link>
+                : <Link to={directorio}>Volver al directorio</Link>}
             </>
           )}
         </main>
@@ -39,19 +48,38 @@ export default function FichaTutorReseñas() {
     );
   }
 
-  const { tutor: perfil, promedio, totalResenas, distribucion, aspectos } = resumen.datos;
+  const { tutor: perfil, promedio, totalResenas, distribucion, aspectos, resenas } = resumen.datos;
   const tutor = perfil.usuario;
   const nombreCompleto = `${tutor.nombres} ${tutor.apellidos}`;
   const cursos = perfil.cursos.map(curso => curso.codigo);
-  const comentarios = filtroPuntaje ? filtradas.datos?.resenas ?? [] : resumen.datos.resenas;
+  const cursosParaFiltrar = new Map(
+    [...perfil.cursos, ...resenas.map(reseña => reseña.sesion.curso)].map(curso => [curso.codigo, curso.nombre]),
+  );
+  const comentarios = resenas.filter(reseña => (
+    (!filtroCurso || reseña.sesion.curso.codigo === filtroCurso)
+    && (!filtroPuntaje || reseña.puntaje === Number(filtroPuntaje))
+  ));
+
+  function cambiarCurso(evento) {
+    const codigo = evento.target.value;
+    const nuevos = new URLSearchParams(parametros);
+    if (codigo) nuevos.set('curso', codigo);
+    else nuevos.delete('curso');
+    setParametros(nuevos, { replace: true });
+  }
+
   return (
     <div className="ficha-resenas-page">
       <Header />
       <main className="ficha-resenas">
         <nav className="ficha-resenas__breadcrumb" aria-label="Ruta de navegación">
-          <Link to="/tutores">Directorio</Link>
-          <span aria-hidden="true">›</span>
-          <Link to={`/tutores/${id}`}>{nombreCompleto}</Link>
+          {propias ? <Link to="/mi-perfil-tutor">Mi perfil de tutor</Link> : (
+            <>
+              <Link to={directorio}>Directorio</Link>
+              <span aria-hidden="true">›</span>
+              <Link to={`/tutores/${id}`}>{nombreCompleto}</Link>
+            </>
+          )}
           <span aria-hidden="true">›</span>
           <span>Reseñas</span>
         </nav>
@@ -63,25 +91,28 @@ export default function FichaTutorReseñas() {
             ) : null}
           </div>
           <div className="ficha-resenas__datos-tutor">
-            <h1>{nombreCompleto}</h1>
+            <h1>{propias ? 'Reseñas recibidas' : nombreCompleto}</h1>
             <p>
               {[tutor.carrera, tutor.ciclo ? `${tutor.ciclo}.° ciclo` : null, ...cursos]
                 .filter(Boolean)
                 .join(' · ')}
             </p>
           </div>
-          <Link className="ficha-resenas__solicitar" to={`/tutores/${id}`}>
-            Solicitar sesión
-          </Link>
+          {!propias && (
+            <Link className="ficha-resenas__solicitar" to={`/tutores/${id}`}>
+              Solicitar sesión
+            </Link>
+          )}
         </section>
 
         <section className="ficha-resenas__contenido" aria-label="Calificación y comentarios">
           <aside className="ficha-resenas__resumen">
             <div className="ficha-resenas__calificacion">
               <div className="ficha-resenas__promedio">
+                <span>Promedio general</span>
                 <strong>{promedio.toFixed(1)}</strong>
                 <EstrellasRating rating={Math.round(promedio)} readonly />
-                <span>{totalResenas} reseñas</span>
+                <span>{totalResenas} {totalResenas === 1 ? 'reseña' : 'reseñas'}</span>
               </div>
 
               <div className="ficha-resenas__distribucion" aria-label="Distribución de puntajes">
@@ -119,7 +150,17 @@ export default function FichaTutorReseñas() {
 
           <section className="ficha-resenas__comentarios">
             <div className="ficha-resenas__comentarios-encabezado">
-              <h2>Comentarios</h2>
+              <h2>Reseñas</h2>
+              <label className="ficha-resenas__filtro">
+                <span className="sr-only">Filtrar reseñas por curso</span>
+                <select value={filtroCurso} onChange={cambiarCurso}>
+                  <option value="">Todos los cursos</option>
+                  {filtroCurso && !cursosParaFiltrar.has(filtroCurso) && <option value={filtroCurso}>{filtroCurso}</option>}
+                  {[...cursosParaFiltrar].map(([codigo, nombre]) => (
+                    <option key={codigo} value={codigo}>{codigo} {nombre}</option>
+                  ))}
+                </select>
+              </label>
               <label className="ficha-resenas__filtro">
                 <span className="sr-only">Filtrar comentarios por puntaje</span>
                 <select
@@ -136,14 +177,7 @@ export default function FichaTutorReseñas() {
               </label>
             </div>
 
-            {filtradas.cargando ? (
-              <p role="status">Cargando comentarios…</p>
-            ) : filtradas.error ? (
-              <div role="alert">
-                <p>{filtradas.error}</p>
-                <button type="button" onClick={filtradas.recargar}>Volver a intentar</button>
-              </div>
-            ) : comentarios.length ? (
+            {comentarios.length ? (
               <div className="ficha-resenas__lista">
                 {comentarios.map((comentario) => (
                   <article className="ficha-resenas__comentario" key={comentario.id}>
@@ -154,15 +188,15 @@ export default function FichaTutorReseñas() {
                       </div>
                       <EstrellasRating rating={comentario.puntaje} readonly />
                     </div>
-                    <p className="ficha-resenas__texto">{comentario.comentario}</p>
+                    {comentario.comentario && <p className="ficha-resenas__texto">{comentario.comentario}</p>}
                   </article>
                 ))}
               </div>
             ) : (
               <p className="ficha-resenas__estado">
-                {filtroPuntaje
-                  ? 'No hay comentarios con ese puntaje.'
-                  : 'Aún no hay comentarios disponibles para este tutor.'}
+                {filtroPuntaje || filtroCurso
+                  ? 'No hay reseñas para los filtros seleccionados.'
+                  : 'Aún no hay reseñas para este tutor.'}
               </p>
             )}
 

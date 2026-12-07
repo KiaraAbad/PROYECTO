@@ -71,6 +71,7 @@ function App() {
                 </Route>
 
                 <Route element={<RutaPrivada roles={['tutor']} />}>
+                  <Route path="/resenas-recibidas" element={<FichaTutorReseñas propias />} />
                   <Route path="/solicitudes" element={<Solicitudes />} />
                   <Route path="/mis-cursos-tutor/:id?" element={<MisCursosTutor />} />
                   <Route path="/disponibilidad-tutor/:id?" element={<DisponibilidadTutor />} />
