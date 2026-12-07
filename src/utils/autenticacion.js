@@ -92,6 +92,8 @@ export function destinoTrasIngreso(desde, rol) {
     return '/mi-cuenta';
   }
 
+  if (desde === '/tutores?vista=ranking') return desde;
+
   if (
     typeof desde === 'string' &&
     /^\/(sesiones|mis-sesiones|solicitudes|mis-calificaciones|calificar|mi-cuenta)(\/|\?|$)/.test(desde)

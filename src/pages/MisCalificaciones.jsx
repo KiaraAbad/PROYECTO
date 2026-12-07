@@ -1,109 +1,65 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import EstrellasRating from '../components/EstrellasRating';
-import valoracionesIniciales from '../data/ValoracionMock.json';
+import { useAutenticacion } from '../hooks/useAutenticacion';
+import { useMisValoraciones } from '../hooks/useValoraciones';
+import valoracionesService, { mensajeValoraciones } from '../services/valoracionesService';
+import { formatearFechaValoracion, valoracionVigente } from '../utils/valoraciones';
 import '../styles/calificaciones.css';
 
-const DIAS_PARA_EDITAR = 7;
-
-function cargarCalificaciones() {
-  try {
-    const guardadas = localStorage.getItem('tutorias_calificaciones');
-    if (guardadas) {
-      const parsed = JSON.parse(guardadas);
-      if (Array.isArray(parsed)) {
-        return parsed.map((item) => {
-          const original = valoracionesIniciales.find((v) => v.idCalificacion === item.idCalificacion);
-          return {
-            ...item,
-            fotoUrl: item.fotoUrl || original?.fotoUrl || '',
-          };
-        });
-      }
-    }
-  } catch (err) {
-    console.error('Error al cargar calificaciones:', err);
-  }
-  return valoracionesIniciales;
-}
-
-function obtenerFecha(fecha) {
-  return new Date(`${fecha}T00:00:00`);
-}
-
-function formatearFecha(fecha) {
-  return obtenerFecha(fecha).toLocaleDateString('es-PE', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
-}
-
-function obtenerFechaLimite(fecha) {
-  const limite = obtenerFecha(fecha);
-  limite.setDate(limite.getDate() + DIAS_PARA_EDITAR);
-  return limite;
-}
-
-function sePuedeEditar(fecha) {
-  const limite = obtenerFechaLimite(fecha);
-  limite.setHours(23, 59, 59, 999);
-  return Date.now() <= limite.getTime();
-}
-
 export default function MisCalificaciones() {
-  const [misReseñas, setMisReseñas] = useState(cargarCalificaciones);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('tutorias_calificaciones', JSON.stringify(misReseñas));
-    } catch (err) {
-      console.error('Error al guardar calificaciones:', err);
-    }
-  }, [misReseñas]);
-  const [cursoSeleccionado, setCursoSeleccionado] = useState('todos');
+  const { token } = useAutenticacion();
+  const consulta = useMisValoraciones(token);
+  const misReseñas = consulta.datos ?? [];
+  const [cursoSeleccionado, setCursoSeleccionado] = useState('');
   const [reseñaEditando, setReseñaEditando] = useState(null);
   const [borrador, setBorrador] = useState({ puntaje: 5, comentario: '' });
+  const [ocupada, setOcupada] = useState(false);
+  const [error, setError] = useState('');
 
-  const cursos = [...new Set(misReseñas.map((reseña) => reseña.curso))];
+  const cursos = Array.from(new Map(misReseñas.map(({ sesion }) => [sesion.curso.codigo, sesion.curso])).values());
+  const cursoActivo = cursos.some(curso => curso.codigo === cursoSeleccionado) ? cursoSeleccionado : '';
   const reseñasFiltradas = misReseñas.filter(
-    (reseña) => cursoSeleccionado === 'todos' || reseña.curso === cursoSeleccionado
+    ({ sesion }) => !cursoActivo || sesion.curso.codigo === cursoActivo
   );
 
-  const handleEliminar = (id) => {
-    if (window.confirm('¿Estás seguro de eliminar esta calificación?')) {
-      setMisReseñas((actuales) =>
-        actuales.filter((reseña) => reseña.idCalificacion !== id)
-      );
+  async function handleEliminar(id) {
+    if (ocupada || !window.confirm('¿Quieres eliminar esta calificación?')) return;
+    setOcupada(true);
+    setError('');
+    try {
+      await valoracionesService.eliminar(id, token);
+      consulta.actualizar(actuales => actuales.filter(reseña => reseña.id !== id));
       if (reseñaEditando === id) setReseñaEditando(null);
+    } catch (err) {
+      setError(mensajeValoraciones(err));
+    } finally {
+      setOcupada(false);
     }
-  };
+  }
 
-  const iniciarEdicion = (reseña) => {
-    setReseñaEditando(reseña.idCalificacion);
-    setBorrador({
-      puntaje: reseña.puntajeGeneral,
-      comentario: reseña.comentario,
-    });
-  };
+  function iniciarEdicion(reseña) {
+    setError('');
+    setReseñaEditando(reseña.id);
+    setBorrador({ puntaje: reseña.puntaje, comentario: reseña.comentario, aspectos: reseña.aspectos });
+  }
 
-  const guardarEdicion = (event, id) => {
+  async function guardarEdicion(event, id) {
     event.preventDefault();
-    setMisReseñas((actuales) =>
-      actuales.map((reseña) =>
-        reseña.idCalificacion === id
-          ? {
-              ...reseña,
-              puntajeGeneral: borrador.puntaje,
-              comentario: borrador.comentario.trim(),
-            }
-          : reseña
-      )
-    );
-    setReseñaEditando(null);
-  };
-
+    if (ocupada) return;
+    setOcupada(true);
+    setError('');
+    try {
+      const editada = await valoracionesService.editar(id, borrador, token);
+      consulta.actualizar(actuales => actuales.map(reseña => reseña.id === id ? { ...reseña, ...editada } : reseña));
+      setReseñaEditando(null);
+    } catch (err) {
+      setError(mensajeValoraciones(err));
+    } finally {
+      setOcupada(false);
+    }
+  }
   return (
     <div className="mis-calificaciones-page">
       <Header />
@@ -111,53 +67,60 @@ export default function MisCalificaciones() {
         <div className="mis-calificaciones-encabezado">
           <div>
             <h1>Mis calificaciones</h1>
-            <p>Puedes editarlas o eliminarlas dentro de los 7 días posteriores a la sesión.</p>
+            <p>Puedes editarlas o eliminarlas dentro de los 7 días posteriores al cierre de la sesión.</p>
           </div>
           <label className="filtro-curso">
             <span className="sr-only">Filtrar calificaciones por curso</span>
             <select
-              value={cursoSeleccionado}
+              value={cursoActivo}
               onChange={(event) => setCursoSeleccionado(event.target.value)}
             >
-              <option value="todos">Curso: todos</option>
+              <option value="">Curso: todos</option>
               {cursos.map((curso) => (
-                <option key={curso} value={curso}>{curso}</option>
+                <option key={curso.codigo} value={curso.codigo}>{curso.nombre}</option>
               ))}
             </select>
           </label>
         </div>
 
-        {reseñasFiltradas.length === 0 ? (
+        {error && <p role="alert">{error}</p>}
+        {consulta.cargando ? (
+          <p role="status">Cargando calificaciones…</p>
+        ) : (consulta.error || !token) ? (
+          <div role="alert">
+            <p>{consulta.error || 'Inicia sesión nuevamente para consultar tus valoraciones.'}</p>
+            {token && <button type="button" onClick={consulta.recargar}>Volver a intentar</button>}
+          </div>
+        ) : reseñasFiltradas.length === 0 ? (
           <p className="estado-vacio">
-            {misReseñas.length
-              ? 'No tienes calificaciones para este curso.'
-              : 'No has emitido ninguna calificación todavía.'}
+            No has emitido ninguna calificación todavía.
           </p>
         ) : (
           <div className="lista-reseñas">
             {reseñasFiltradas.map((reseña) => {
-              const puedeEditar = sePuedeEditar(reseña.fecha);
-              const editando = reseñaEditando === reseña.idCalificacion;
+              const puedeEditar = valoracionVigente(reseña.editableHasta);
+              const tutor = reseña.sesion.tutor;
+              const editando = reseñaEditando === reseña.id;
 
               return (
-                <article className="tarjeta-reseña-usuario" key={reseña.idCalificacion}>
+                <article className="tarjeta-reseña-usuario" key={reseña.id}>
                   <div className="calificacion-tutor">
                     <div className="calificacion-avatar" aria-hidden="true">
-                      {reseña.fotoUrl ? (
-                        <img src={reseña.fotoUrl} alt="" className="calificacion-avatar__foto" />
+                      {tutor?.fotoUrl ? (
+                        <img src={tutor?.fotoUrl} alt="" className="calificacion-avatar__foto" />
                       ) : null}
                     </div>
                     <div className="calificacion-tutor__datos">
-                      <h2>{reseña.nombreTutor}</h2>
-                      <p>{reseña.curso} · {formatearFecha(reseña.fecha)}</p>
+                      <h2>{tutor?.nombres} {tutor?.apellidos}</h2>
+                      <p>{reseña.sesion.curso.nombre} · {formatearFechaValoracion(reseña.createdAt)}</p>
                     </div>
-                    <EstrellasRating rating={reseña.puntajeGeneral} readonly />
+                    <EstrellasRating rating={reseña.puntaje} readonly />
                   </div>
 
                   {editando ? (
                     <form
                       className="edicion-calificacion"
-                      onSubmit={(event) => guardarEdicion(event, reseña.idCalificacion)}
+                      onSubmit={(event) => guardarEdicion(event, reseña.id)}
                     >
                       <label>
                         Puntaje
@@ -175,6 +138,25 @@ export default function MisCalificaciones() {
                           ))}
                         </select>
                       </label>
+                      {Object.entries(borrador.aspectos).map(([aspecto, puntaje]) => (
+                        <label key={aspecto}>
+                          {aspecto[0].toUpperCase() + aspecto.slice(1)}
+                          <input
+                            type="number"
+                            min={1}
+                            max={5}
+                            required
+                            value={puntaje}
+                            onChange={event => {
+                              const valor = Number(event.target.value);
+                              setBorrador(actual => ({
+                                ...actual,
+                                aspectos: { ...actual.aspectos, [aspecto]: valor },
+                              }));
+                            }}
+                          />
+                        </label>
+                      ))}
                       <label>
                         Comentario
                         <textarea
@@ -185,11 +167,11 @@ export default function MisCalificaciones() {
                               comentario: event.target.value,
                             }))
                           }
-                          required
+                          maxLength={500}
                         />
                       </label>
                       <div className="acciones-edicion">
-                        <button type="submit" className="btn-guardar">Guardar cambios</button>
+                        <button type="submit" className="btn-guardar" disabled={ocupada}>Guardar cambios</button>
                         <button
                           type="button"
                           className="btn-cancelar"
@@ -207,22 +189,20 @@ export default function MisCalificaciones() {
                           <>
                             <button
                               type="button"
-                              className="btn-editar"
+                              className="btn-editar" disabled={ocupada}
                               onClick={() => iniciarEdicion(reseña)}
                             >
                               Editar
                             </button>
                             <button
                               type="button"
-                              className="btn-eliminar"
-                              onClick={() => handleEliminar(reseña.idCalificacion)}
+                              className="btn-eliminar" disabled={ocupada}
+                              onClick={() => handleEliminar(reseña.id)}
                             >
                               Eliminar
                             </button>
                             <span className="plazo-edicion">
-                              Plazo de edición hasta el {formatearFecha(
-                                obtenerFechaLimite(reseña.fecha).toISOString().slice(0, 10)
-                              )}
+                              Plazo de edición hasta el {formatearFechaValoracion(reseña.editableHasta, true)}
                             </span>
                           </>
                         ) : (
