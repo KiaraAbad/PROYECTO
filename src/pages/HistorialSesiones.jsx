@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useSesiones } from '../hooks/useSesiones';
+import { useHu5 } from '../hooks/useHu5';
+import { useMisValoraciones } from '../hooks/useValoraciones';
+import EstadoConsultaHu5 from '../components/sesiones/EstadoConsultaHu5';
+import AccionValoracion from '../components/sesiones/AccionValoracion';
 import { filtrarSesiones } from '../utils/sesiones';
 import { fechaCorta } from '../utils/presentacionSesiones';
 import { BadgeEstadoSesion, EstadoVacio, Paginacion } from '../components/sesiones/ElementosSesion';
@@ -50,13 +53,16 @@ function describirPeriodo(desde, hasta) {
 }
 
 export default function HistorialSesiones({ historial = false }) {
-  const { sesionesUsuario, rol, obtenerUsuario } = useSesiones();
+  const hu5 = useHu5();
+  const { sesionesUsuario, rol, obtenerUsuario } = hu5;
   const [curso, setCurso] = useState('');
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
   const [estado, setEstado] = useState('');
   const [pagina, setPagina] = useState(1);
   const esTutor = rol === 'tutor';
+  const valoraciones = useMisValoraciones(hu5.token, historial && rol === 'estudiante');
+  const porSesion = new Map(valoraciones.datos?.map(valoracion => [valoracion.sesionCodigo, valoracion]));
   const rangoInvalido = Boolean(desde && hasta && desde > hasta);
 
   // Un código único por curso evita repetir opciones del selector.
@@ -115,6 +121,7 @@ export default function HistorialSesiones({ historial = false }) {
     setPagina(1);
   }
 
+  if (hu5.cargando || hu5.error) return <EstadoConsultaHu5 {...hu5} />;
   return (
     <div className="hu5-page hu5-listado-page">
       <nav className="hu5-tabs hu5-listado-tabs" aria-label="Vistas de sesiones">
@@ -214,6 +221,11 @@ export default function HistorialSesiones({ historial = false }) {
 
       {!rangoInvalido && (
         <section aria-label={historial ? 'Historial de tus tutorías' : 'Tus tutorías programadas'}>
+          {valoraciones.error && (
+            <p role="alert">
+              {valoraciones.error} <button type="button" onClick={valoraciones.recargar}>Volver a intentar</button>
+            </p>
+          )}
           {!historial && (
             <p className="hu5-help hu5-listado-aviso">También se incluyen sesiones pasadas que aún están pendientes de cierre.</p>
           )}
@@ -270,6 +282,9 @@ export default function HistorialSesiones({ historial = false }) {
                           >
                             Ver detalle
                           </Link>
+                          {valoraciones.datos && sesion.estado === 'realizada' && (
+                            <div><AccionValoracion sesion={sesion} valoracion={porSesion.get(sesion.codigo)} /></div>
+                          )}
                         </td>
                       </tr>
                     ))}

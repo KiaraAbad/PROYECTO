@@ -1,5 +1,8 @@
 import { useMemo, useState } from "react";
 import { useDirectorioTutores } from "../hooks/useTutores";
+import { useAutenticacion } from "../hooks/useAutenticacion";
+import { useConsultaValoraciones } from "../hooks/useValoraciones";
+import { rutasValoraciones } from "../services/valoracionesService";
 import { Link, useSearchParams } from "react-router-dom";
 
 import Header from "../components/Header";
@@ -14,7 +17,6 @@ import EstrellasRating from "../components/EstrellasRating";
 import "../styles/directorio.css";
 
 const POR_PAGINA = 8;
-const MINIMO_CALIFICACIONES_RANKING = 5;
 
 const FILTROS_VACIOS = {
   busqueda: "",
@@ -30,10 +32,9 @@ function nombreCompleto(tutor) {
 
 function Directorio() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { token, rol, cargando: cargandoAcceso } = useAutenticacion();
 
-  const [seccionDirectorio, setSeccionDirectorio] = useState(() =>
-    searchParams.get("vista") === "ranking" ? "ranking" : "todos"
-  );
+  const seccionDirectorio = searchParams.get("vista") === "ranking" ? "ranking" : "todos";
   const [cursoRanking, setCursoRanking] = useState("MA101");
   const [carreraRanking, setCarreraRanking] = useState("");
   const [orden, setOrden] = useState("promedio");
@@ -63,34 +64,25 @@ function Directorio() {
   });
 
   const {
-    items: tutoresRankingBase,
     opciones: opcionesRanking,
-    cargando: cargandoRanking,
-    error: errorRanking,
+    error: errorFiltrosRanking,
   } = useDirectorioTutores({
-    curso: cursoRanking,
-    carrera: carreraRanking,
-    orden: "promedio",
-    page: 1,
-    limit: 50,
+    limit: 1,
     habilitado: seccionDirectorio === "ranking",
   });
 
   const opciones =
     seccionDirectorio === "ranking" ? opcionesRanking : opcionesDirectorio;
-
-  const tutoresRanking = useMemo(
-    () =>
-      tutoresRankingBase.filter(
-        (tutor) =>
-          Number(tutor.perfilTutor?.totalResenas ?? 0) >=
-          MINIMO_CALIFICACIONES_RANKING
-      ),
-    [tutoresRankingBase]
+  const puedeVerRanking = Boolean(token && rol === "estudiante");
+  const ranking = useConsultaValoraciones(
+    seccionDirectorio === "ranking" && puedeVerRanking && cursoRanking
+      ? rutasValoraciones.ranking(cursoRanking, carreraRanking)
+      : null,
+    token,
   );
+  const tutoresRanking = ranking.datos ?? [];
 
   function cambiarSeccion(seccion) {
-    setSeccionDirectorio(seccion);
     const nuevosParametros = new URLSearchParams(searchParams);
     if (seccion === "ranking") {
       nuevosParametros.set("vista", "ranking");
@@ -341,7 +333,10 @@ function Directorio() {
                     value={cursoRanking}
                     onChange={(event) => setCursoRanking(event.target.value)}
                   >
-                    <option value="">Cursos: todos</option>
+                    <option value="">Selecciona un curso</option>
+                    {cursoRanking && !opciones.cursos.some(curso => curso.codigo === cursoRanking) && (
+                      <option value={cursoRanking}>{cursoRanking}</option>
+                    )}
                     {opciones.cursos.map((curso) => (
                       <option key={curso.codigo} value={curso.codigo}>
                         {curso.codigo} {curso.nombre}
@@ -366,19 +361,29 @@ function Directorio() {
               </div>
             </div>
 
-            {cargandoRanking ? (
+            {cargandoAcceso || ranking.cargando ? (
               <EsqueletoCarga cantidad={4} />
-            ) : errorRanking ? (
-              <p className="directorio-ranking__vacio" role="alert">
-                {errorRanking}
+            ) : !puedeVerRanking ? (
+              <p className="directorio-ranking__vacio">
+                {token ? "Cambia al rol de estudiante para consultar el ranking." : (
+                  <Link to="/login" state={{ desde: "/tutores?vista=ranking" }}>Inicia sesión para consultar el ranking</Link>
+                )}
               </p>
+            ) : ranking.error || errorFiltrosRanking ? (
+              <div className="directorio-ranking__vacio" role="alert">
+                <p>{ranking.error || errorFiltrosRanking}</p>
+                {ranking.error && <button type="button" onClick={ranking.recargar}>Volver a intentar</button>}
+              </div>
+            ) : !cursoRanking ? (
+              <p className="directorio-ranking__vacio">Selecciona un curso para ver su ranking.</p>
             ) : tutoresRanking.length > 0 ? (
               <ol className="directorio-ranking__lista">
-                {tutoresRanking.map((tutor, index) => {
-                  const perfil = tutor.perfilTutor ?? {};
+                {tutoresRanking.map((perfil) => {
+                  const tutor = perfil.usuario;
                   const nombre = nombreCompleto(tutor);
-                  const promedio = Number(perfil.promedio ?? 0);
-                  const cursos = (perfil.cursos ?? [])
+                  const promedio = perfil.promedio;
+                  const fotoUrl = perfil.fotoUrl || tutor.fotoUrl;
+                  const cursos = perfil.cursos
                     .map((curso) => curso.codigo)
                     .filter(Boolean)
                     .join(" · ");
@@ -386,13 +391,13 @@ function Directorio() {
                   return (
                     <li className="directorio-ranking__fila" key={tutor.id}>
                       <span className="directorio-ranking__puesto">
-                        {index + 1}
+                        {perfil.posicion}
                       </span>
                       <div
                         className="directorio-ranking__avatar"
                         aria-hidden="true"
                       >
-                        {tutor.fotoUrl ? <img src={tutor.fotoUrl} alt="" /> : null}
+                        {fotoUrl ? <img src={fotoUrl} alt="" /> : null}
                       </div>
                       <Link
                         className="directorio-ranking__tutor"

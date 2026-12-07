@@ -8,7 +8,7 @@
 
 .contenedor-ranking h2,
 .contenedor-mis-reseñas h2,
-.contenedor-formulario-calificacion h2 {
+.contenedor-formulario-calificacion h1 {
   margin: 0 0 10px;
   color: var(--primary-dark);
 }
@@ -265,6 +265,7 @@
 
 .filtro-curso select,
 .edicion-calificacion select,
+.edicion-calificacion input,
 .edicion-calificacion textarea {
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -396,6 +397,7 @@
 }
 
 .edicion-calificacion select,
+.edicion-calificacion input,
 .edicion-calificacion textarea {
   width: 100%;
   padding: 8px 10px;

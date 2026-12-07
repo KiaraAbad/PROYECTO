@@ -3,116 +3,47 @@ import { Link, useParams } from 'react-router-dom';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import EstrellasRating from '../components/EstrellasRating';
-import { useTutores } from '../hooks/useTutores';
-import valoraciones from '../data/ValoracionMock.json';
+import { useConsultaValoraciones } from '../hooks/useValoraciones';
+import { rutasValoraciones } from '../services/valoracionesService';
+import { formatearFechaValoracion } from '../utils/valoraciones';
 import '../styles/ficha-resenas.css';
-
-const ID_TUTOR_POR_ID_VALORACION = {
-  101: 'u-001',
-  102: 'u-002',
-};
-
-function formatearFecha(fecha) {
-  const [anio, mes, dia] = fecha.split('-');
-  return `${dia}/${mes}/${anio}`;
-}
 
 export default function FichaTutorReseñas() {
   const { id } = useParams();
-  const { tutores, cargando } = useTutores();
-  const [filtroPuntaje, setFiltroPuntaje] = useState('todos');
+  const [filtroPuntaje, setFiltroPuntaje] = useState('');
+  const resumen = useConsultaValoraciones(rutasValoraciones.resenas(id));
+  const filtradas = useConsultaValoraciones(filtroPuntaje ? rutasValoraciones.resenas(id, filtroPuntaje) : null);
 
-  const tutor = tutores.find((item) => item.id === id);
-
-  if (cargando) {
+  if (!resumen.datos) {
     return (
       <div className="ficha-resenas-page">
-        <Header variante="publico" />
+        <Header />
         <main className="ficha-resenas">
-          <p className="ficha-resenas__estado">Cargando reseñas del tutor...</p>
+          {resumen.cargando ? (
+            <p className="ficha-resenas__estado" role="status">Cargando reseñas del tutor…</p>
+          ) : (
+            <>
+              <h1>{resumen.codigoError === 404 ? 'No se encontró al tutor' : 'No se pudieron cargar las reseñas'}</h1>
+              {resumen.codigoError !== 404 && (
+                <>
+                  <p role="alert">{resumen.error}</p>
+                  <button type="button" onClick={resumen.recargar}>Volver a intentar</button>
+                </>
+              )}
+              <Link to="/tutores">Volver al directorio</Link>
+            </>
+          )}
         </main>
         <Footer />
       </div>
     );
   }
 
-  if (!tutor) {
-    return (
-      <div className="ficha-resenas-page">
-        <Header variante="publico" />
-        <main className="ficha-resenas">
-          <h1>No se encontró al tutor</h1>
-          <Link to="/tutores">Volver al directorio</Link>
-        </main>
-        <Footer />
-      </div>
-    );
-  }
-
-  const perfil = tutor.perfilTutor ?? {};
-  const nombreCompleto = `${tutor.nombres ?? ''} ${tutor.apellidos ?? ''}`.trim();
-  const cursos = (perfil.cursos ?? []).map((curso) => curso.codigo).filter(Boolean);
-
-  const listaValoraciones = (() => {
-    try {
-      const guardadas = localStorage.getItem('tutorias_calificaciones');
-      if (guardadas) {
-        const parsed = JSON.parse(guardadas);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch (e) {
-      console.error(e);
-    }
-    return valoraciones;
-  })();
-
-  const comentarios = listaValoraciones
-    .filter(
-      (valoracion) =>
-        ID_TUTOR_POR_ID_VALORACION[valoracion.idTutor] === id ||
-        valoracion.idTutor === id ||
-        (valoracion.nombreTutor && nombreCompleto && valoracion.nombreTutor.toLowerCase().includes(nombreCompleto.toLowerCase()))
-    )
-    .map((valoracion) => ({
-      id: valoracion.idCalificacion,
-      curso: valoracion.curso,
-      fecha: valoracion.fecha ? formatearFecha(valoracion.fecha) : '',
-      estrellas: valoracion.puntajeGeneral,
-      texto: valoracion.comentario,
-      aspectos: valoracion.aspectos,
-    }));
-  const promedio =
-    comentarios.length > 0
-      ? comentarios.reduce((suma, comentario) => suma + comentario.estrellas, 0) /
-        comentarios.length
-      : Number(perfil.promedio ?? 0);
-  const totalResenas =
-    comentarios.length > 0
-      ? comentarios.length
-      : Number(perfil.totalResenas ?? 0);
-  const distribucion = comentarios.reduce(
-    (conteo, comentario) => ({
-      ...conteo,
-      [comentario.estrellas]: conteo[comentario.estrellas] + 1,
-    }),
-    { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 }
-  );
-  const aspectos =
-    comentarios.length > 0 && comentarios[0]?.aspectos
-      ? Object.keys(comentarios[0].aspectos).map((aspecto) => ({
-          nombre: aspecto,
-          promedio:
-            comentarios.reduce(
-              (suma, comentario) => suma + (comentario.aspectos?.[aspecto] || 0),
-              0
-            ) / comentarios.length,
-        }))
-      : [];
-  const comentariosFiltrados = comentarios.filter(
-    (comentario) =>
-      filtroPuntaje === 'todos' || comentario.estrellas === Number(filtroPuntaje)
-  );
-
+  const { tutor: perfil, promedio, totalResenas, distribucion, aspectos } = resumen.datos;
+  const tutor = perfil.usuario;
+  const nombreCompleto = `${tutor.nombres} ${tutor.apellidos}`;
+  const cursos = perfil.cursos.map(curso => curso.codigo);
+  const comentarios = filtroPuntaje ? filtradas.datos?.resenas ?? [] : resumen.datos.resenas;
   return (
     <div className="ficha-resenas-page">
       <Header />
@@ -164,7 +95,7 @@ export default function FichaTutorReseñas() {
                     >
                       <span
                         style={{
-                          width: `${comentarios.length ? (distribucion[puntaje] / comentarios.length) * 100 : 0}%`,
+                          width: `${totalResenas ? (distribucion[puntaje] / totalResenas) * 100 : 0}%`,
                         }}
                       />
                     </div>
@@ -174,9 +105,9 @@ export default function FichaTutorReseñas() {
               </div>
             </div>
 
-            {aspectos.length > 0 && (
+            {totalResenas > 0 && (
               <dl className="ficha-resenas__aspectos">
-                {aspectos.map(({ nombre, promedio: promedioAspecto }) => (
+                {Object.entries(aspectos).map(([nombre, promedioAspecto]) => (
                   <div key={nombre}>
                     <dt>{nombre.charAt(0).toUpperCase() + nombre.slice(1)}</dt>
                     <dd>{promedioAspecto.toFixed(1)}</dd>
@@ -195,7 +126,7 @@ export default function FichaTutorReseñas() {
                   value={filtroPuntaje}
                   onChange={(event) => setFiltroPuntaje(event.target.value)}
                 >
-                  <option value="todos">Puntaje: todos</option>
+                  <option value="">Puntaje: todos</option>
                   {[5, 4, 3, 2, 1].map((puntaje) => (
                     <option key={puntaje} value={puntaje}>
                       {puntaje} estrellas
@@ -205,34 +136,36 @@ export default function FichaTutorReseñas() {
               </label>
             </div>
 
-            {comentariosFiltrados.length ? (
+            {filtradas.cargando ? (
+              <p role="status">Cargando comentarios…</p>
+            ) : filtradas.error ? (
+              <div role="alert">
+                <p>{filtradas.error}</p>
+                <button type="button" onClick={filtradas.recargar}>Volver a intentar</button>
+              </div>
+            ) : comentarios.length ? (
               <div className="ficha-resenas__lista">
-                {comentariosFiltrados.map((comentario) => (
+                {comentarios.map((comentario) => (
                   <article className="ficha-resenas__comentario" key={comentario.id}>
                     <div className="ficha-resenas__comentario-cabecera">
                       <div>
-                        <h3>Estudiante</h3>
-                        <p>{comentario.curso} · {comentario.fecha}</p>
+                        <h3>{comentario.autor.nombres} {comentario.autor.apellidos}</h3>
+                        <p>{comentario.sesion.curso.nombre} · {formatearFechaValoracion(comentario.createdAt)}</p>
                       </div>
-                      <EstrellasRating rating={comentario.estrellas} readonly />
+                      <EstrellasRating rating={comentario.puntaje} readonly />
                     </div>
-                    <p className="ficha-resenas__texto">{comentario.texto}</p>
+                    <p className="ficha-resenas__texto">{comentario.comentario}</p>
                   </article>
                 ))}
               </div>
             ) : (
               <p className="ficha-resenas__estado">
-                {comentarios.length
+                {filtroPuntaje
                   ? 'No hay comentarios con ese puntaje.'
                   : 'Aún no hay comentarios disponibles para este tutor.'}
               </p>
             )}
 
-            {comentarios.length > 0 && (
-              <p className="ficha-resenas__nota">
-                Se muestran {comentarios.length} comentarios guardados en el archivo de valoraciones.
-              </p>
-            )}
           </section>
         </section>
       </main>

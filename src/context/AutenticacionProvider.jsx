@@ -32,6 +32,7 @@ function almacenActivo() {
 
 export default function AutenticacionProvider({ children }) {
   const [usuario, setUsuario] = useState(null);
+  const [token, setToken] = useState(null);
   const [rol, setRol] = useState(null);
   const [aviso, setAviso] = useState('');
   const [cargando, setCargando] = useState(true);
@@ -46,10 +47,10 @@ export default function AutenticacionProvider({ children }) {
 
     async function recuperarSesion() {
       try {
-        const token = localStorage.getItem('token')
+        const tokenGuardado = localStorage.getItem('token')
           || sessionStorage.getItem('token');
 
-        if (!token) return;
+        if (!tokenGuardado) return;
 
         const persona = adaptarUsuario(
           await autenticacionService.obtenerIdentidad()
@@ -68,12 +69,14 @@ export default function AutenticacionProvider({ children }) {
               : 'estudiante';
 
         setUsuario(persona);
+        setToken(tokenGuardado);
         setRol(rolSeleccionado);
 
       } catch {
         if (activo) {
           limpiarSesion();
           setUsuario(null);
+          setToken(null);
           setRol(null);
           setAviso('Inicia sesión nuevamente.');
         }
@@ -112,6 +115,7 @@ export default function AutenticacionProvider({ children }) {
       almacen.setItem('rolActivo', respuesta.rol);
 
       setUsuario(adaptarUsuario(respuesta.usuario));
+      setToken(respuesta.token);
       setRol(respuesta.rol);
       setAviso('');
 
@@ -204,6 +208,7 @@ export default function AutenticacionProvider({ children }) {
     } finally {
       limpiarSesion();
       setUsuario(null);
+      setToken(null);
       setRol(null);
       setAviso('');
     }
@@ -212,6 +217,7 @@ export default function AutenticacionProvider({ children }) {
   return (
     <AutenticacionContext.Provider value={{
       usuario,
+      token,
       usuarios,
       rol,
       ingresar,
