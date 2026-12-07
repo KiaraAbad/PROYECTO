@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useSesiones } from '../hooks/useSesiones';
+import { useHu5, useResumenHu5 } from '../hooks/useHu5';
+import EstadoConsultaHu5 from '../components/sesiones/EstadoConsultaHu5';
 import { filtrarSesiones, formatearHoras, resumirHoras } from '../utils/sesiones';
 import { fechaCorta, mesCorto, resumirCierresPorMes } from '../utils/presentacionSesiones';
 import { EstadoVacio } from '../components/sesiones/ElementosSesion';
@@ -13,11 +14,13 @@ function describirPeriodo(desde, hasta) {
 }
 
 export default function ResumenHoras() {
-  const { sesionesUsuario, rol } = useSesiones();
+  const hu5 = useHu5();
+  const { sesionesUsuario, rol, token } = hu5;
   const [curso, setCurso] = useState('');
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
   const rangoInvalido = Boolean(desde && hasta && desde > hasta);
+  const consulta = useResumenHu5({ token, curso, desde, hasta, activo: rol === 'tutor' && !rangoInvalido });
   const hayFiltros = Boolean(curso || desde || hasta);
   const textoPeriodo = describirPeriodo(desde, hasta);
   const cursos = Array.from(new Map(
@@ -28,8 +31,8 @@ export default function ResumenHoras() {
   const filtradas = rangoInvalido ? [] : filtrarSesiones(sesionesUsuario, { curso, desde, hasta });
 
   // La utilidad conserva la regla: solo suman sesiones realizadas con cierre válido.
-  const resumen = resumirHoras(filtradas);
-  const cierresPorMes = resumirCierresPorMes(filtradas);
+  const resumen = consulta.datos ?? resumirHoras(filtradas);
+  const cierresPorMes = consulta.datos?.cierresPorMes ?? resumirCierresPorMes(filtradas);
   const maximoSesiones = Math.max(1, ...cierresPorMes.map(mes => mes.cantidad));
 
   function limpiarFiltros() {
@@ -53,6 +56,7 @@ export default function ResumenHoras() {
     );
   }
 
+  if (hu5.cargando || hu5.error) return <EstadoConsultaHu5 {...hu5} />;
   return (
     <div className="hu5-page hu5-resumen-page">
       <header className="hu5-listado-header">
@@ -120,7 +124,8 @@ export default function ResumenHoras() {
         </div>
       </header>
 
-      {!rangoInvalido && (
+      {(consulta.cargando || consulta.error) && <EstadoConsultaHu5 {...consulta} />}
+      {!rangoInvalido && !consulta.cargando && !consulta.error && (
         <>
           <section className="hu5-horas-tarjetas" aria-label="Horas acumuladas y desglose por curso" aria-live="polite">
             <article className="hu5-horas-tarjeta hu5-horas-tarjeta-total">

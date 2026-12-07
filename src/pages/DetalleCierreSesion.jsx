@@ -1,12 +1,16 @@
 import { Link, useParams } from 'react-router-dom';
-import { useSesiones } from '../hooks/useSesiones';
+import { useHu5 } from '../hooks/useHu5';
+import EstadoConsultaHu5 from '../components/sesiones/EstadoConsultaHu5';
 import { BadgeEstadoSesion, EstadoVacio } from '../components/sesiones/ElementosSesion';
 import { formatearFecha, formatearFechaHora, ventanaCierre } from '../utils/sesiones';
 
 export default function DetalleCierreSesion() {
   const { codigo } = useParams();
-  const { obtenerSesion, obtenerUsuario, rol } = useSesiones();
+  const hu5 = useHu5();
+  const { obtenerSesion, obtenerUsuario, rol } = hu5;
   const sesion = obtenerSesion(codigo);
+
+  if (hu5.cargando || hu5.error) return <EstadoConsultaHu5 {...hu5} />;
 
   if (!sesion) {
     return (

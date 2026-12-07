@@ -82,7 +82,7 @@ export function Paginacion({ pagina, total, paginaTamano = 6, onCambiar }) {
   );
 }
 
-export function ModalConfirmacion({ titulo, children, confirmarTexto = 'Confirmar', onConfirmar, onCancelar, peligroso = false }) {
+export function ModalConfirmacion({ titulo, children, confirmarTexto = 'Confirmar', onConfirmar, onCancelar, peligroso = false, pendiente = false }) {
   const dialogo = useRef(null);
 
   // El diálogo nativo necesita abrirse desde el DOM y devolver el foco al cerrarse.
@@ -99,7 +99,7 @@ export function ModalConfirmacion({ titulo, children, confirmarTexto = 'Confirma
 
   function cancelarConEscape(evento) {
     evento.preventDefault();
-    onCancelar();
+    if (!pendiente) onCancelar();
   }
 
   return (
@@ -116,6 +116,7 @@ export function ModalConfirmacion({ titulo, children, confirmarTexto = 'Confirma
           type="button"
           className="hu5-button hu5-button--secondary"
           onClick={onCancelar}
+          disabled={pendiente}
           autoFocus
         >
           Cancelar
@@ -124,8 +125,9 @@ export function ModalConfirmacion({ titulo, children, confirmarTexto = 'Confirma
           type="button"
           className={`hu5-button ${peligroso ? 'hu5-button--danger' : 'hu5-button--primary'}`}
           onClick={onConfirmar}
+          disabled={pendiente}
         >
-          {confirmarTexto}
+          {pendiente ? 'Guardando…' : confirmarTexto}
         </button>
       </div>
     </dialog>
