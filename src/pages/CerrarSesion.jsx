@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useSesiones } from '../hooks/useSesiones';
+import { useHu5 } from '../hooks/useHu5';
+import EstadoConsultaHu5 from '../components/sesiones/EstadoConsultaHu5';
 import {
   BadgeEstadoSesion,
   EstadoVacio,
@@ -211,7 +212,7 @@ function CierreGuardado({ sesion }) {
 }
 
 function FormularioCierre({ sesion }) {
-  const { guardarBorrador, cerrarSesion } = useSesiones();
+  const { guardarBorrador, cerrarSesion } = useHu5();
   const navegar = useNavigate();
   const cierre = sesion.cierre ?? {};
   // El estado conserva lo escrito y vuelve a dibujar el formulario al cambiar.
@@ -224,6 +225,7 @@ function FormularioCierre({ sesion }) {
   });
   const [errores, setErrores] = useState({});
   const [confirmando, setConfirmando] = useState(false);
+  const [pendiente, setPendiente] = useState(false);
   const ventana = ventanaCierre(sesion);
   const hayInasistencia = formulario.asistenciaEstudiante === false
     || formulario.asistenciaTutor === false;
@@ -268,13 +270,16 @@ function FormularioCierre({ sesion }) {
     };
   }
 
-  function guardar() {
-    const respuesta = guardarBorrador(sesion.codigo, datosFormulario());
+  async function guardar() {
+    setPendiente(true);
+    const respuesta = await guardarBorrador(sesion.codigo, datosFormulario());
+    setPendiente(false);
     setErrores(respuesta.ok ? {} : erroresDeRespuesta(respuesta));
   }
 
   function solicitarCierre(evento) {
     evento.preventDefault();
+    if (pendiente) return;
     // La validación devuelve un objeto con los errores de cada campo.
     const erroresValidacion = validarCierre(datosFormulario());
     if (!ventana.habilitado) {
@@ -288,9 +293,11 @@ function FormularioCierre({ sesion }) {
     }
   }
 
-  function confirmarCierre() {
+  async function confirmarCierre() {
     // Solo se guarda el cierre definitivo después de aceptar el modal.
-    const respuesta = cerrarSesion(sesion.codigo, datosFormulario());
+    setPendiente(true);
+    const respuesta = await cerrarSesion(sesion.codigo, datosFormulario());
+    setPendiente(false);
     setConfirmando(false);
     if (respuesta.ok) {
       navegar(`/sesiones/${sesion.codigo}`);
@@ -304,7 +311,7 @@ function FormularioCierre({ sesion }) {
       className="hu5-cierre-borrador"
       type="button"
       onClick={guardar}
-      disabled={!ventana.habilitado}
+      disabled={pendiente || !ventana.habilitado}
     >
       Guardar borrador
     </button>
@@ -457,7 +464,7 @@ function FormularioCierre({ sesion }) {
                   <button
                     className={`hu5-button ${hayInasistencia ? 'hu5-button--danger' : 'hu5-button--primary'}`}
                     type="submit"
-                    disabled={!ventana.habilitado}
+                    disabled={pendiente || !ventana.habilitado}
                   >
                     {textoBotonCierre}
                   </button>
@@ -474,6 +481,7 @@ function FormularioCierre({ sesion }) {
           confirmarTexto="Confirmar cierre"
           peligroso={hayInasistencia}
           onConfirmar={confirmarCierre}
+          pendiente={pendiente}
           onCancelar={() => setConfirmando(false)}
         >
           <p>Este cierre es definitivo: no podrás editar la asistencia, la duración ni las notas.</p>
@@ -487,8 +495,11 @@ function FormularioCierre({ sesion }) {
 
 export default function CerrarSesion() {
   const { codigo } = useParams();
-  const { rol, usuario, obtenerSesion, obtenerUsuario } = useSesiones();
+  const hu5 = useHu5();
+  const { rol, usuario, obtenerSesion, obtenerUsuario } = hu5;
   const sesion = obtenerSesion(codigo);
+
+  if (hu5.cargando || hu5.error) return <EstadoConsultaHu5 {...hu5} />;
 
   if (!sesion) {
     return (

@@ -1,93 +1,253 @@
-import { useState } from 'react';
+
+import { useState, useEffect } from 'react';
 import { AutenticacionContext } from './AutenticacionContext';
+import autenticacionService from '../services/autenticacionService';
 import { usuariosDemo } from '../data/hu5-almacen';
+
 import {
-  CUENTAS_DEMO, CONTRASENA_DEMO, CLAVE_CUENTAS, normalizarCorreo,
-  validarIngreso, validarRegistro, crearCredencial, comprobarCredencial,
-  leerCuentas, leerIdentidad, guardarIdentidad,
+  normalizarCorreo,
+  validarIngreso,
+  validarRegistro
 } from '../utils/autenticacion';
 
-function almacenes() {
-  try { return { temporal: window.sessionStorage, permanente: window.localStorage }; }
-  catch { return {}; }
+// Adapta los datos del API al formato del frontend.
+function adaptarUsuario(usuario) {
+  return {
+    ...usuario,
+    nombreCompleto: `${usuario.nombres} ${usuario.apellidos}`
+  };
 }
 
-function usuariosPublicos(cuentas) {
-  const catalogo = usuariosDemo.map(persona => ({
-    ...persona,
-    correo: CUENTAS_DEMO.find(cuenta => cuenta.id === persona.id)?.correo ?? persona.correo,
-  }));
-  return [...catalogo, ...cuentas.map(cuenta => {
-    const persona = { ...cuenta };
-    delete persona.credencial;
-    return { ...persona, nombreCompleto: `${persona.nombres} ${persona.apellidos}`, promedio: null };
-  })];
+// Elimina los datos de autenticacion del navegador.
+function limpiarSesion() {
+  for (const almacen of [localStorage, sessionStorage]) {
+    almacen.removeItem('token');
+    almacen.removeItem('rolActivo');
+  }
+}
+
+// Obtiene el almacenamiento de la sesion actual.
+function almacenActivo() {
+  return localStorage.getItem('token')
+    ? localStorage
+    : sessionStorage;
 }
 
 export default function AutenticacionProvider({ children }) {
-  const [cuentas, setCuentas] = useState(() => leerCuentas(almacenes().permanente));
-  const usuarios = usuariosPublicos(cuentas);
-  const [identidad, setIdentidad] = useState(() => {
-    const { temporal, permanente } = almacenes();
-    return leerIdentidad(usuarios, temporal, permanente);
-  });
+
+  const [usuario, setUsuario] = useState(null);
+  const [token, setToken] = useState(null);
+  const [rol, setRol] = useState(null);
   const [aviso, setAviso] = useState('');
-  const usuario = usuarios.find(persona => persona.id === identidad?.usuarioId) ?? null;
+  const [cargando, setCargando] = useState(true);
 
-  function actualizarIdentidad(nueva) {
-    const { temporal, permanente } = almacenes();
-    if (!guardarIdentidad(nueva, temporal, permanente)) {
-      setAviso('El navegador no permite conservar el acceso. Puede perderse al recargar.');
-    } else setAviso('');
-    setIdentidad(nueva);
-  }
+  // Conserva temporalmente el catalogo compartido de HU-5.
+  // No se utiliza para validar credenciales.
+  const usuarios = [
+    ...usuariosDemo.filter(persona => persona.id !== usuario?.id),
+    ...(usuario ? [usuario] : [])
+  ];
 
-  async function ingresar(valores) {
-    const errores = validarIngreso(valores);
-    if (Object.keys(errores).length) return { ok: false, errores };
-    const correo = normalizarCorreo(valores.correo);
-    const demo = CUENTAS_DEMO.find(cuenta => cuenta.correo === correo);
-    const cuenta = cuentas.find(cuenta => cuenta.correo === correo);
-    const coincide = demo ? valores.contrasena === CONTRASENA_DEMO
-      : cuenta && await comprobarCredencial(valores.contrasena, cuenta.credencial);
-    if (!coincide) return { ok: false, errores: {}, mensaje: 'Correo o contraseña incorrectos.' };
-    const persona = usuarios.find(persona => persona.id === (demo?.id ?? cuenta.id));
-    const rol = persona.rol.includes('tutor') ? 'tutor' : 'estudiante';
-    actualizarIdentidad({ usuarioId: persona.id, rol, recordar: Boolean(valores.recordar) });
-    return { ok: true, rol };
-  }
+  // Recupera la identidad desde el API al recargar.
+  useEffect(() => {
 
-  async function registrar(valores) {
-    const errores = validarRegistro(valores, [...CUENTAS_DEMO, ...cuentas].map(cuenta => cuenta.correo));
-    if (Object.keys(errores).length) return { ok: false, errores };
-    const nueva = {
-      id: `usr-${crypto.randomUUID()}`,
-      nombres: valores.nombres.trim(), apellidos: valores.apellidos.trim(),
-      correo: normalizarCorreo(valores.correo), carrera: valores.carrera.trim(), ciclo: Number(valores.ciclo),
-      rol: ['estudiante'], promedio: null, perfilTutor: null,
-      credencial: await crearCredencial(valores.contrasena),
-    };
-    const actualizadas = [...cuentas, nueva];
-    try {
-      // Nunca guardamos la contraseña escrita. Solo la sal y su huella derivada.
-      almacenes().permanente.setItem(CLAVE_CUENTAS, JSON.stringify({ version: 1, usuarios: actualizadas }));
-    } catch {
-      return { ok: false, errores: {}, mensaje: 'El navegador no permite guardar la cuenta. Habilita el almacenamiento para usar el registro local.' };
+    let activo = true;
+
+    async function recuperarSesion() {
+
+      try {
+
+        const tokenGuardado = localStorage.getItem('token')
+          || sessionStorage.getItem('token');
+
+        if (!tokenGuardado) return;
+
+        const persona = adaptarUsuario(
+          await autenticacionService.obtenerIdentidad()
+        );
+
+        if (!activo) return;
+
+        const rolGuardado = almacenActivo().getItem('rolActivo');
+
+        const rolSeleccionado = persona.rol.includes(rolGuardado)
+          ? rolGuardado
+          : persona.rol.includes('coordinador')
+            ? 'coordinador'
+            : persona.rol.includes('tutor')
+              ? 'tutor'
+              : 'estudiante';
+
+        setUsuario(persona);
+        setToken(tokenGuardado);
+        setRol(rolSeleccionado);
+
+      } catch {
+
+        if (activo) {
+          limpiarSesion();
+          setUsuario(null);
+          setToken(null);
+          setRol(null);
+          setAviso('Inicia sesión nuevamente.');
+        }
+
+      } finally {
+
+        if (activo) setCargando(false);
+
+      }
     }
-    setCuentas(actualizadas);
-    return { ok: true };
+
+    recuperarSesion();
+
+    return () => {
+      activo = false;
+    };
+
+  }, []);
+
+  // Inicio de sesion mediante API.
+  async function ingresar(valores) {
+
+    const errores = validarIngreso(valores);
+
+    if (Object.keys(errores).length) {
+      return { ok: false, errores };
+    }
+
+    try {
+
+      const respuesta = await autenticacionService.ingresar({
+        correo: normalizarCorreo(valores.correo),
+        contrasena: valores.contrasena
+      });
+
+      limpiarSesion();
+
+      // Recordarme utiliza almacenamiento permanente.
+      const almacen = valores.recordar
+        ? localStorage
+        : sessionStorage;
+
+      almacen.setItem('token', respuesta.token);
+      almacen.setItem('rolActivo', respuesta.rol);
+
+      setUsuario(adaptarUsuario(respuesta.usuario));
+      setToken(respuesta.token);
+      setRol(respuesta.rol);
+      setAviso('');
+
+      return {
+        ok: true,
+        rol: respuesta.rol
+      };
+
+    } catch (error) {
+
+      return {
+        ok: false,
+        errores: error.detalles || {},
+        mensaje: error.message
+      };
+    }
   }
 
-  function cambiarRol(rol) {
-    if (!usuario?.rol.includes(rol) || !['tutor', 'estudiante'].includes(rol)) return;
-    actualizarIdentidad({ ...identidad, rol }); // Conserva el ID de la misma persona.
+  // Registro mediante API.
+  async function registrar(valores) {
+
+    const errores = validarRegistro(valores);
+
+    if (Object.keys(errores).length) {
+      return { ok: false, errores };
+    }
+
+    try {
+
+      await autenticacionService.registrar({
+        nombres: valores.nombres.trim(),
+        apellidos: valores.apellidos.trim(),
+        correo: normalizarCorreo(valores.correo),
+        contrasena: valores.contrasena,
+        confirmacion: valores.confirmacion,
+        carrera: valores.carrera.trim(),
+        ciclo: Number(valores.ciclo)
+      });
+
+      return { ok: true };
+
+    } catch (error) {
+
+      return {
+        ok: false,
+        errores: error.status === 409
+          ? { correo: error.message }
+          : error.detalles || {},
+        mensaje: error.message
+      };
+    }
   }
 
-  function salir() {
-    actualizarIdentidad(null);
+  // Cambia el rol activo sin cambiar de cuenta.
+  function cambiarRol(nuevoRol) {
+
+    if (!usuario?.rol.includes(nuevoRol)) return;
+
+    if (!['estudiante', 'tutor'].includes(nuevoRol)) return;
+
+    almacenActivo().setItem('rolActivo', nuevoRol);
+
+    setRol(nuevoRol);
   }
 
-  return <AutenticacionContext.Provider value={{
-    usuario, usuarios, rol: identidad?.rol ?? null, ingresar, registrar, cambiarRol, salir, aviso,
-  }}>{children}</AutenticacionContext.Provider>;
+  // Actualiza los datos de la cuenta.
+  async function actualizarCuenta(datos) {
+
+    const actualizado =
+      await autenticacionService.actualizarCuenta(datos);
+
+    setUsuario(adaptarUsuario(actualizado));
+
+    return actualizado;
+  }
+
+  // Cierra la sesion.
+  async function salir() {
+
+    try {
+
+      await autenticacionService.salir();
+
+    } catch {
+
+      // Se elimina la sesion local aunque el API no responda.
+
+    } finally {
+
+      limpiarSesion();
+
+      setUsuario(null);
+      setToken(null);
+      setRol(null);
+      setAviso('');
+    }
+  }
+
+  return (
+    <AutenticacionContext.Provider value={{
+      usuario,
+      token,
+      usuarios,
+      rol,
+      ingresar,
+      registrar,
+      cambiarRol,
+      salir,
+      aviso,
+      cargando,
+      actualizarCuenta
+    }}>
+      {children}
+    </AutenticacionContext.Provider>
+  );
 }

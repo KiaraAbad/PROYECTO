@@ -46,13 +46,9 @@ export default function PruebasSesiones() {
       </section>
 
       <section className="hu5-card" aria-labelledby="pruebas-datos">
-        <h2 id="pruebas-datos">Datos de ejemplo</h2>
+        <h2 id="pruebas-datos">Agenda de ejemplo</h2>
         <p>
-          El reinicio permite volver a probar cierres y materiales. Reemplaza los
-          registros de agenda y cierre únicamente en este navegador y dirección.
-        </p>
-        <p className="hu5-alert hu5-alert--warning">
-          No restablezcas el ejemplo si quieres conservar tus cierres, borradores y enlaces actuales.
+          Restablece las solicitudes y sesiones de ejemplo que guarda la agenda en este navegador.
         </p>
         <button className="hu5-button hu5-button--danger" type="button" onClick={() => setConfirmando(true)}>
           Restablecer ejemplo
@@ -68,9 +64,7 @@ export default function PruebasSesiones() {
           onConfirmar={confirmarRestablecimiento}
         >
           <p>
-            Se reemplazarán las solicitudes, sesiones, cierres, borradores y enlaces de esta
-            demo en este navegador por los datos iniciales. El respaldo anterior de HU-5
-            se conserva; no se modifica ningún archivo ni el repositorio del grupo.
+            Las solicitudes y sesiones de ejemplo de este navegador volverán a sus valores iniciales.
           </p>
         </ModalConfirmacion>
       )}

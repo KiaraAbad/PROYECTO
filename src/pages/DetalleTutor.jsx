@@ -1,6 +1,9 @@
 import { useState, useMemo } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useTutores } from "../hooks/useTutores";
+import {
+  useTutorDetalle,
+  useDisponibilidadTutor,
+} from "../hooks/useTutores";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import ModalSolicitud from "../components/ModalSolicitud";
@@ -9,170 +12,30 @@ import { useAviso } from "../hooks/useAviso";
 import { useSesiones } from "../hooks/useSesiones";
 import "../styles/detalle-tutor.css";
 
-const DIAS_AGENDA = [
-  { clave: "lunes", etiqueta: "Lun" },
-  { clave: "martes", etiqueta: "Mar" },
-  { clave: "miercoles", etiqueta: "Mié" },
-  { clave: "jueves", etiqueta: "Jue" },
-  { clave: "viernes", etiqueta: "Vie" },
-  { clave: "sabado", etiqueta: "Sáb" },
-];
-
-function fechaISO(fecha) {
-  const anio = fecha.getFullYear();
-  const mes = String(fecha.getMonth() + 1).padStart(2, "0");
-  const dia = String(fecha.getDate()).padStart(2, "0");
-  return `${anio}-${mes}-${dia}`;
-}
-
-function fechaVisible(fecha) {
-  return fecha.toLocaleDateString("es-PE", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  });
-}
-
-function obtenerLunes(fecha, desplazamiento = 0) {
-  const lunes = new Date(
-    fecha.getFullYear(),
-    fecha.getMonth(),
-    fecha.getDate()
-  );
-
-  const dia = lunes.getDay();
-  lunes.setDate(
-    lunes.getDate() - (dia === 0 ? 6 : dia - 1) + desplazamiento * 7
-  );
-
-  return lunes;
-}
-
-function crearSemana(indice) {
-  const lunes = obtenerLunes(new Date(), indice);
-
-  const dias = DIAS_AGENDA.map((dia, posicion) => {
-    const fecha = new Date(lunes);
-    fecha.setDate(lunes.getDate() + posicion);
-
-    return {
-      ...dia,
-      fechaISO: fechaISO(fecha),
-      fechaNum: fecha.getDate(),
-      fechaCompleta: fechaVisible(fecha),
-    };
-  });
-
-  return {
-    rango: `${dias[0].fechaCompleta} — ${dias[5].fechaCompleta}`,
-    dias,
-    tieneBloques: true,
-  };
-}
-
-function generarHoras(disponibilidad) {
-  const horas = new Set();
-
-  disponibilidad
-    .filter((item) => item.tipo === "recurrente")
-    .forEach((item) => {
-      const inicio = Number(item.horaInicio.slice(0, 2));
-      const fin = Number(item.horaFin.slice(0, 2));
-
-      for (let hora = inicio; hora < fin; hora++) {
-        horas.add(`${String(hora).padStart(2, "0")}:00`);
-      }
-    });
-
-  return [...horas].sort().map((hora) => {
-    const inicio = Number(hora.slice(0, 2));
-
-    return {
-      hora,
-      fin: `${String(inicio + 1).padStart(2, "0")}:00`,
-    };
-  });
-}
-
-function hayDisponibilidad(
-  disponibilidad,
-  dia,
-  fecha,
-  horaInicio,
-  horaFin
-) {
-  const recurrente = disponibilidad.some(
-    (item) =>
-      item.tipo === "recurrente" &&
-      item.dia === dia &&
-      item.estado === "libre" &&
-      horaInicio >= item.horaInicio &&
-      horaFin <= item.horaFin
-  );
-
-  if (!recurrente) return false;
-
-  const tieneExcepcion = disponibilidad.some(
-    (item) =>
-      item.tipo === "excepcion" &&
-      item.fecha === fecha &&
-      horaInicio < item.horaFin &&
-      horaFin > item.horaInicio
-  );
-
-  return !tieneExcepcion;
-}
-
 function DetalleTutor() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { tutores, cargando } = useTutores();
+  const { tutor, noEncontrado, error, cargando } = useTutorDetalle(id);
   const { rol } = useSesiones();
-  const [referencia] = useState(() => new Date());
 
   const [semanaIndice, setSemanaIndice] = useState(0);
   const [solicitando, setSolicitando] = useState(false);
   const { aviso, avisar, cerrarAviso } = useAviso(9000);
-
-
   const [bloqueSeleccionado, setBloqueSeleccionado] = useState(null);
 
-  const tutor = useMemo(() => {
-    if (!tutores.length) return null;
+  const {
+    disponibilidad: agendaSemanal,
+    cargando: cargandoAgenda,
+    error: errorAgenda,
+  } = useDisponibilidadTutor(id, semanaIndice, Boolean(tutor));
 
-    return (
-      tutores.find((item) => item.id === id) ||
-      tutores.find((item) => item.id === "u-003") ||
-      tutores[0]
-    );
-  }, [tutores, id]);
-
-  const disponibilidad = useMemo(
-    () => tutor?.disponibilidad || [],
-    [tutor]
-  );
-
-  const semanaActual = useMemo(
-    () => crearSemana(semanaIndice),
-    [semanaIndice]
-  );
-
-  const horasFilas = useMemo(
-    () => generarHoras(disponibilidad),
-    [disponibilidad]
-  );
-
-  const semanaTieneBloquesLibres = horasFilas.some((fila) =>
-    semanaActual.dias.some((col) =>
-      hayDisponibilidad(
-        disponibilidad,
-        col.clave,
-        col.fechaISO,
-        fila.hora,
-        fila.fin
-      )
-    )
-  );
+  const bloquesPorCelda = useMemo(() => {
+    const mapa = new Map();
+    for (const bloque of agendaSemanal?.bloques ?? []) {
+      mapa.set(`${bloque.fecha}|${bloque.horaInicio}`, bloque);
+    }
+    return mapa;
+  }, [agendaSemanal]);
 
   if (cargando) {
     return (
@@ -186,7 +49,21 @@ function DetalleTutor() {
     );
   }
 
-  if (!tutor) {
+  if (error) {
+    return (
+      <div className="detalle-tutor-page">
+        <Header />
+        <main className="detalle-tutor-container">
+          <h1>No se pudo cargar el perfil</h1>
+          <p>{error}</p>
+          <Link to="/tutores">Volver al directorio</Link>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (noEncontrado || !tutor) {
     return (
       <div className="detalle-tutor-page">
         <Header />
@@ -198,6 +75,7 @@ function DetalleTutor() {
       </div>
     );
   }
+
   const perfil = tutor.perfilTutor || {};
   const nombreCompleto = `${tutor.nombres || ""} ${tutor.apellidos || ""}`.trim();
 
@@ -232,13 +110,20 @@ function DetalleTutor() {
     .filter(Boolean)
     .join(" · ");
 
-  const handleSeleccionarBloque = (col, fila) => {
-    if (rol !== 'estudiante') {
-      avisar('info', 'Cambia a la vista de estudiante para solicitar una sesión.');
+  const diasAgenda = agendaSemanal?.dias ?? [];
+  const horasFilas = agendaSemanal?.horas ?? [];
+  const tieneHorariosRegistrados = Boolean(
+    agendaSemanal?.tieneHorariosRegistrados
+  );
+  const semanaTieneBloquesLibres = Boolean(agendaSemanal?.tieneBloquesLibres);
+
+  const handleSeleccionarBloque = (col, fila, celda) => {
+    if (rol !== "estudiante") {
+      avisar("info", "Cambia a la vista de estudiante para solicitar una sesión.");
       return;
     }
-    if (new Date(`${col.fechaISO}T${fila.hora}:00-05:00`) <= new Date()) {
-      avisar('info', 'Ese bloque ya comenzó. Elige uno posterior.');
+    if (celda?.vencido || new Date(`${col.fechaISO}T${fila.hora}:00-05:00`) <= new Date()) {
+      avisar("info", "Ese bloque ya comenzó. Elige uno posterior.");
       return;
     }
     setBloqueSeleccionado({
@@ -279,7 +164,6 @@ function DetalleTutor() {
           </span>
         </nav>
 
-        {/* Información principal del tutor */}
         <section className="detalle-tutor__tarjeta-perfil">
           <div className="detalle-tutor__perfil-izq">
             <div className="detalle-tutor__avatar-grande" aria-hidden="true">
@@ -293,9 +177,7 @@ function DetalleTutor() {
 
             <div className="detalle-tutor__info-principal">
               <h1 className="detalle-tutor__nombre">{nombreCompleto}</h1>
-              <p className="detalle-tutor__subtitulo">
-                {subtituloCompleto}
-              </p>
+              <p className="detalle-tutor__subtitulo">{subtituloCompleto}</p>
             </div>
           </div>
 
@@ -437,7 +319,6 @@ function DetalleTutor() {
           )}
         </section>
 
-        {/* Agenda semanal: se conserva la lógica existente */}
         <section className="detalle-tutor__tarjeta-agenda">
           <div className="detalle-tutor__agenda-encabezado">
             <h2 className="detalle-tutor__agenda-titulo">
@@ -454,7 +335,7 @@ function DetalleTutor() {
               </button>
 
               <span className="detalle-tutor__rango-fechas">
-                {semanaActual.rango}
+                {agendaSemanal?.rango || "Cargando..."}
               </span>
 
               <button
@@ -467,49 +348,57 @@ function DetalleTutor() {
             </div>
           </div>
 
-          {horasFilas.length === 0 || !semanaTieneBloquesLibres ? (
-            <div className="detalle-tutor__sin-bloques-caja">
-            <div
-              className="detalle-tutor__sin-bloques-icono"
-              aria-hidden="true"
-            >
-              —
-            </div>
-
-            <h3 className="detalle-tutor__sin-bloques-titulo">
-              {horasFilas.length === 0
-                ? "No hay horarios registrados"
-                : "No hay bloques libres esta semana"}
-            </h3>
-
-            <p className="detalle-tutor__sin-bloques-mensaje">
-              {horasFilas.length === 0
-                ? "Este tutor todavía no ha registrado su disponibilidad semanal."
-                : "Este tutor no tiene bloques disponibles en las fechas consultadas. Puedes revisar la siguiente semana o buscar otros tutores."}
+          {cargandoAgenda ? (
+            <p className="detalle-tutor-cargando">
+              Cargando disponibilidad semanal...
             </p>
-
-            {horasFilas.length > 0 && (
-              <div className="detalle-tutor__sin-bloques-acciones">
-                <button
-                  type="button"
-                  className="detalle-tutor__btn-continuar"
-                  onClick={irSemanaSiguiente}
-                >
-                  Ver semana siguiente
-                </button>
-
-                <button
-                  type="button"
-                  className="detalle-tutor__btn-semana"
-                  onClick={() => {
-                    navigate("/tutores");
-                  }}
-                >
-                  Buscar otros tutores
-                </button>
+          ) : errorAgenda ? (
+            <p className="detalle-tutor-cargando" role="alert">
+              {errorAgenda}
+            </p>
+          ) : !tieneHorariosRegistrados || !semanaTieneBloquesLibres ? (
+            <div className="detalle-tutor__sin-bloques-caja">
+              <div
+                className="detalle-tutor__sin-bloques-icono"
+                aria-hidden="true"
+              >
+                —
               </div>
-            )}
-          </div>
+
+              <h3 className="detalle-tutor__sin-bloques-titulo">
+                {!tieneHorariosRegistrados
+                  ? "No hay horarios registrados"
+                  : "No hay bloques libres esta semana"}
+              </h3>
+
+              <p className="detalle-tutor__sin-bloques-mensaje">
+                {!tieneHorariosRegistrados
+                  ? "Este tutor todavía no ha registrado su disponibilidad semanal."
+                  : "Este tutor no tiene bloques disponibles en las fechas consultadas. Puedes revisar la siguiente semana o buscar otros tutores."}
+              </p>
+
+              {tieneHorariosRegistrados && (
+                <div className="detalle-tutor__sin-bloques-acciones">
+                  <button
+                    type="button"
+                    className="detalle-tutor__btn-continuar"
+                    onClick={irSemanaSiguiente}
+                  >
+                    Ver semana siguiente
+                  </button>
+
+                  <button
+                    type="button"
+                    className="detalle-tutor__btn-semana"
+                    onClick={() => {
+                      navigate("/tutores");
+                    }}
+                  >
+                    Buscar otros tutores
+                  </button>
+                </div>
+              )}
+            </div>
           ) : (
             <>
               <div className="detalle-tutor__grilla-wrapper">
@@ -517,11 +406,8 @@ function DetalleTutor() {
                   <thead>
                     <tr>
                       <th className="detalle-tutor__th-hora"></th>
-                      {semanaActual.dias.map((col) => (
-                        <th
-                          key={col.clave}
-                          className="detalle-tutor__th-dia"
-                        >
+                      {diasAgenda.map((col) => (
+                        <th key={col.clave} className="detalle-tutor__th-dia">
                           {col.etiqueta} {col.fechaNum}
                         </th>
                       ))}
@@ -535,20 +421,12 @@ function DetalleTutor() {
                           {fila.hora}
                         </td>
 
-                        {semanaActual.dias.map((col) => {
-                          const estado = hayDisponibilidad(
-                            disponibilidad,
-                            col.clave,
-                            col.fechaISO,
-                            fila.hora,
-                            fila.fin
-                          )
-                            ? "libre"
-                            : null;
-                           
-                          const fechaHoraBloque = new Date(`${col.fechaISO}T${fila.hora}:00-05:00`);
-                          const vencido = fechaHoraBloque <= referencia;
-
+                        {diasAgenda.map((col) => {
+                          const celda = bloquesPorCelda.get(
+                            `${col.fechaISO}|${fila.hora}`
+                          );
+                          const estado = celda?.estado ?? null;
+                          const vencido = Boolean(celda?.vencido);
 
                           const esElegido =
                             bloqueSeleccionado?.diaClave === col.clave &&
@@ -577,11 +455,19 @@ function DetalleTutor() {
                                 <button
                                   type="button"
                                   className="detalle-tutor__slot detalle-tutor__slot--libre"
-                                  disabled={vencido || rol !== 'estudiante'}
-                                  title={vencido ? 'Este bloque ya pasó' : rol !== 'estudiante' ? 'Cambia a la vista de estudiante para solicitar' : undefined}
-                                  onClick={() => handleSeleccionarBloque(col, fila)}
+                                  disabled={vencido || rol !== "estudiante"}
+                                  title={
+                                    vencido
+                                      ? "Este bloque ya pasó"
+                                      : rol !== "estudiante"
+                                        ? "Cambia a la vista de estudiante para solicitar"
+                                        : undefined
+                                  }
+                                  onClick={() =>
+                                    handleSeleccionarBloque(col, fila, celda)
+                                  }
                                 >
-                                  {vencido ? 'Pasado' : 'Libre'}
+                                  {vencido ? "Pasado" : "Libre"}
                                 </button>
                               </td>
                             );
@@ -616,7 +502,7 @@ function DetalleTutor() {
                     type="button"
                     className="detalle-tutor__btn-continuar"
                     onClick={() => setSolicitando(true)}
-                    disabled={rol !== 'estudiante'}
+                    disabled={rol !== "estudiante"}
                   >
                     Continuar con la solicitud
                   </button>
@@ -629,7 +515,7 @@ function DetalleTutor() {
 
       <Footer />
 
-      {solicitando && bloqueSeleccionado && rol === 'estudiante' && (
+      {solicitando && bloqueSeleccionado && rol === "estudiante" && (
         <ModalSolicitud
           tutor={tutor}
           bloque={{
@@ -650,7 +536,12 @@ function DetalleTutor() {
       )}
 
       {aviso && (
-        <Notificacion tipo={aviso.tipo} mensaje={aviso.mensaje} accion={aviso.accion} onCerrar={cerrarAviso} />
+        <Notificacion
+          tipo={aviso.tipo}
+          mensaje={aviso.mensaje}
+          accion={aviso.accion}
+          onCerrar={cerrarAviso}
+        />
       )}
     </div>
   );

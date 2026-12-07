@@ -22,4 +22,147 @@
   .main-login .opciones-login { flex-wrap: wrap; gap: 12px; }
   .main-registro { padding: 24px 16px; }
   .main-registro .formulario-registro { padding: 24px; min-width: 0; }
+
+/* HU-1: Mi cuenta */
+.mi-cuenta {
+  max-width: 1200px;
+  margin: 32px auto;
+  padding: 0 24px;
+  min-height: 75vh;
+  color: #1c1b2e;
+}
+
+.mi-cuenta-ruta {
+  color: #6e6c82;
+  font-size: 14px;
+  margin-bottom: 16px;
+}
+
+.mi-cuenta h1 {
+  font-size: 28px;
+  margin-bottom: 24px;
+}
+
+.mi-cuenta-tarjeta {
+  background: #ffffff;
+  border: 1px solid #e2e1ec;
+  border-radius: 8px;
+  padding: 28px;
+  margin-bottom: 24px;
+  box-shadow: 0 1px 4px rgba(28, 27, 46, .08);
+}
+
+.mi-cuenta-tarjeta h2 {
+  font-size: 20px;
+  margin: 0 0 24px;
+}
+
+.mi-cuenta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.mi-cuenta-grid-claves {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.mi-cuenta-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mi-cuenta-campo label {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #6e6c82;
+}
+
+.mi-cuenta-campo input,
+.mi-cuenta-campo select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid #e2e1ec;
+  border-radius: 8px;
+  background: white;
+  font: inherit;
+}
+
+.mi-cuenta-campo input:focus,
+.mi-cuenta-campo select:focus {
+  outline: 2px solid #3b3596;
+}
+
+.mi-cuenta-campo input:disabled {
+  background: #f5f4fa;
+  color: #6e6c82;
+}
+
+.mi-cuenta-campo small {
+  color: #6e6c82;
+}
+
+.mi-cuenta-acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.mi-cuenta-boton {
+  background: #3b3596;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 12px 20px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.mi-cuenta-boton:hover {
+  background: #2b2670;
+}
+
+.mi-cuenta-boton:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.mi-cuenta-foto {
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin-top: 20px;
+}
+
+.cuenta-exito {
+  color: #1e7f4d;
+  background: #edf8f0;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 760px) {
+
+  .mi-cuenta-grid,
+  .mi-cuenta-grid-claves {
+    grid-template-columns: 1fr;
+  }
+
+  .mi-cuenta-tarjeta {
+    padding: 18px;
+  }
+
+  .mi-cuenta-acciones {
+    flex-wrap: wrap;
+  }
+}
+
 }

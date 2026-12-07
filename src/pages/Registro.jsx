@@ -27,7 +27,7 @@ export default function Registro() {
       if (resultado.ok) setRegistrado(true);
       else setMensaje(resultado.mensaje ?? 'Revisa los campos indicados.');
     } catch {
-      setMensaje('No se pudo crear la cuenta local. Inténtalo en un navegador con almacenamiento disponible.');
+      setMensaje('No se pudo crear la cuenta. Inténtalo nuevamente.');
     } finally { setEnviando(false); }
   }
 
@@ -38,7 +38,6 @@ export default function Registro() {
         <section className="contenedor-registro">
           <div className="formulario-registro">
             <h2>Crea tu cuenta</h2>
-            <p className="cuenta-aviso">Registro local de estudiante. No uses una contraseña real; esta demo no tiene servidor ni envía correos.</p>
             {mensaje && <p className="cuenta-error" role="alert">{mensaje}</p>}
             <form onSubmit={enviar} noValidate>
               <div className="fila-nombres">
@@ -136,7 +135,7 @@ export default function Registro() {
             </form>
 
             <p className="mensaje-correo">
-              Solo se admiten correos @aloe.ulima.edu.pe y @ulima.edu.pe.
+              Solo se admiten correos estudiantiles @aloe.ulima.edu.pe.
             </p>
 
             <p>

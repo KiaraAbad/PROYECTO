@@ -4,6 +4,9 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import Registro from './pages/Registro';
+import RegistroCoordinador from './pages/RegistroCoordinador'; // NUEVO
+import RecuperarContrasena from './pages/RecuperarContrasena';
+import RestablecerContrasena from './pages/RestablecerContrasena';
 import Directorio from './pages/Directorio';
 import DetalleTutor from './pages/DetalleTutor';
 import NoEncontrada from './pages/NoEncontrada';
@@ -28,6 +31,7 @@ import CalificarSesion from './pages/CalificarSesion';
 import MisSesiones from './pages/MisSesiones';
 import Solicitudes from './pages/Solicitudes';
 import DetalleSesion from './pages/DetalleSesion';
+import MiCuenta from './pages/MiCuenta';
 
 // Vistas de Tutor
 import MiPerfilTutor from './pages/MiPerfilTutor';
@@ -43,12 +47,17 @@ function App() {
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
             <Route path="/registro" element={<Registro />} />
+            <Route path="/registro-coordinador" element={<RegistroCoordinador />} />
+            {/* HU-1: Recuperacion de contrasena */}
+<Route path="/recuperar-contrasena" element={<RecuperarContrasena />} />
+<Route path="/restablecer-contrasena" element={<RestablecerContrasena />} />
             <Route path="/tutores" element={<Directorio />} />
             <Route path="/tutores/:id" element={<DetalleTutor />} />
             <Route path="/ranking" element={<Navigate to="/tutores?vista=ranking" replace />} />
             <Route path="/tutor/:id" element={<FichaTutorReseñas />} />
 
             <Route element={<RutaPrivada />}>
+            <Route path="/mi-cuenta" element={<MiCuenta />} />
               <Route element={<RutaPrivada roles={['estudiante']} />}>
                 <Route path="/mis-calificaciones" element={<MisCalificaciones />} />
                 <Route path="/calificar" element={<CalificarSesion />} />

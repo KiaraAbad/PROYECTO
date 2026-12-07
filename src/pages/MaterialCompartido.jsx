@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useSesiones } from '../hooks/useSesiones';
+import { useHu5 } from '../hooks/useHu5';
+import EstadoConsultaHu5 from '../components/sesiones/EstadoConsultaHu5';
 import {
   EstadoVacio,
   ModalConfirmacion,
@@ -26,11 +27,12 @@ function urlPermitida(valor) {
 }
 
 function MaterialDeSesion({ sesion }) {
-  const { rol, usuario, obtenerUsuario, guardarMaterial, eliminarMaterial } = useSesiones();
+  const { rol, usuario, obtenerUsuario, guardarMaterial, eliminarMaterial } = useHu5();
   const [formulario, setFormulario] = useState(FORMULARIO_VACIO);
   const [editandoId, setEditandoId] = useState(null);
   const [errores, setErrores] = useState({});
   const [materialAEliminar, setMaterialAEliminar] = useState(null);
+  const [pendiente, setPendiente] = useState(false);
   const [mostrarDescripcion, setMostrarDescripcion] = useState(false);
   // La referencia permite enfocar el input al elegir un material para editar.
   const referenciaTitulo = useRef(null);
@@ -96,8 +98,9 @@ function MaterialDeSesion({ sesion }) {
     enfocarFormulario();
   }
 
-  function guardar(evento) {
+  async function guardar(evento) {
     evento.preventDefault();
+    if (pendiente) return;
     const datosMaterial = {
       titulo: formulario.titulo.trim(),
       url: formulario.url.trim(),
@@ -113,7 +116,9 @@ function MaterialDeSesion({ sesion }) {
     const materialAGuardar = editandoId
       ? { ...datosMaterial, id: editandoId }
       : datosMaterial;
-    const respuesta = guardarMaterial(sesion.codigo, materialAGuardar);
+    setPendiente(true);
+    const respuesta = await guardarMaterial(sesion.codigo, materialAGuardar);
+    setPendiente(false);
     if (respuesta.ok) {
       cancelarEdicion();
     } else {
@@ -121,8 +126,10 @@ function MaterialDeSesion({ sesion }) {
     }
   }
 
-  function confirmarEliminacion() {
-    const respuesta = eliminarMaterial(sesion.codigo, materialAEliminar.id);
+  async function confirmarEliminacion() {
+    setPendiente(true);
+    const respuesta = await eliminarMaterial(sesion.codigo, materialAEliminar.id);
+    setPendiente(false);
     if (respuesta.ok && editandoId === materialAEliminar.id) {
       cancelarEdicion();
     }
@@ -222,6 +229,7 @@ function MaterialDeSesion({ sesion }) {
             <button
               className="hu5-button hu5-button--secondary hu5-material-guardar"
               type="submit"
+              disabled={pendiente}
             >
               {textoBotonGuardar}
             </button>
@@ -346,6 +354,7 @@ function MaterialDeSesion({ sesion }) {
           confirmarTexto="Sí, quitar enlace"
           peligroso
           onConfirmar={confirmarEliminacion}
+          pendiente={pendiente}
           onCancelar={() => setMaterialAEliminar(null)}
         >
           <p>
@@ -360,8 +369,10 @@ function MaterialDeSesion({ sesion }) {
 
 export default function MaterialCompartido() {
   const { codigo } = useParams();
-  const { obtenerSesion, usuario, rol } = useSesiones();
+  const hu5 = useHu5();
+  const { obtenerSesion, usuario, rol } = hu5;
   const sesion = obtenerSesion(codigo);
+  if (hu5.cargando || hu5.error) return <EstadoConsultaHu5 {...hu5} />;
   if (!sesion) {
     return (
       <EstadoVacio
