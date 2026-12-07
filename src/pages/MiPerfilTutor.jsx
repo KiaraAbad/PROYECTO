@@ -1,67 +1,65 @@
-import { useState } from "react";
+
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
-import { useTutores } from "../hooks/useTutores";
+import { useTutores, useTutoresContext } from "../hooks/useTutores";
 import { useAutenticacion } from "../hooks/useAutenticacion";
 import "../styles/mi-perfil-tutor.css";
 
+const FORMULARIO_VACIO = {
+  biografia: "",
+  modalidad: "ambas",
+  sedePreferencia: "",
+};
+
 function MiPerfilTutor() {
   const { id } = useParams();
-  const { usuario } = useAutenticacion();
-  const { tutores, cargando, actualizarTutor } = useTutores();
+
+  const {
+    usuario,
+    rol,
+    refrescarIdentidad,
+    cambiarRol,
+  } = useAutenticacion();
+
+  const {
+    miPerfil,
+    cargando,
+    error,
+    actualizarTutor,
+  } = useTutores();
+
+  const {
+    activarTutor,
+    cargarMiPerfil,
+  } = useTutoresContext();
+
+  const [formulario, setFormulario] = useState(FORMULARIO_VACIO);
   const [mensaje, setMensaje] = useState("");
+  const [guardando, setGuardando] = useState(false);
+
+  const rutaPropia =
+    !id || String(id) === String(usuario?.id);
 
   const tutor =
-    tutores.find((item) => item.id === (id || usuario?.id || "u-001")) || null;
+    miPerfil &&
+    String(miPerfil.id) === String(usuario?.id) &&
+    rutaPropia
+      ? miPerfil
+      : null;
 
-  const [prevTutorId, setPrevTutorId] = useState(tutor?.id);
-  const [formulario, setFormulario] = useState(() => {
-    const perfil = tutor?.perfilTutor || {};
-    return {
-      biografia: perfil.biografia || "",
-      modalidad: perfil.modalidad || "ambas",
-      sedePreferencia: perfil.sedePreferencia || "",
-    };
-  });
+  const perfil = tutor?.perfilTutor || {};
 
-  if (tutor && tutor.id !== prevTutorId) {
-    setPrevTutorId(tutor.id);
-    const perfil = tutor.perfilTutor || {};
+  useEffect(() => {
+    if (!tutor) return;
+
     setFormulario({
       biografia: perfil.biografia || "",
       modalidad: perfil.modalidad || "ambas",
       sedePreferencia: perfil.sedePreferencia || "",
     });
-  }
-
-
-  if (cargando) {
-    return (
-      <div className="mi-perfil-tutor">
-        <Header />
-        <main className="mi-perfil-tutor__contenedor">
-          <p>Cargando perfil...</p>
-        </main>
-        <Footer />
-      </div>
-    );
-  }
-
-  if (!tutor) {
-    return (
-      <div className="mi-perfil-tutor">
-        <Header />
-        <main className="mi-perfil-tutor__contenedor">
-          <h1>No se encontró el tutor</h1>
-          <Link to="/tutores">Volver al directorio</Link>
-        </main>
-        <Footer />
-      </div>
-    );
-  }
-
-  const perfil = tutor.perfilTutor || {};
+  }, [tutor?.id]);
 
   function cambiarCampo(evento) {
     const { name, value } = evento.target;
@@ -74,49 +72,324 @@ function MiPerfilTutor() {
     setMensaje("");
   }
 
-  function guardarFicha(evento) {
+  async function activarPerfil(evento) {
     evento.preventDefault();
 
-    if (!formulario.biografia.trim() || !formulario.sedePreferencia.trim()) {
-      setMensaje("Completa tu biografía y tu sede de preferencia.");
+    if (
+      !formulario.biografia.trim() ||
+      !formulario.sedePreferencia.trim()
+    ) {
+      setMensaje(
+        "Completa tu biografía y tu sede de preferencia."
+      );
       return;
     }
 
-    actualizarTutor(tutor.id, {
-      perfilTutor: {
-        ...formulario,
-        biografia: formulario.biografia.trim(),
-        sedePreferencia: formulario.sedePreferencia.trim(),
-      },
-    });
+    setGuardando(true);
+    setMensaje("");
 
-    setMensaje("Tu ficha se guardó correctamente.");
+    try {
+      await activarTutor({
+        biografia: formulario.biografia.trim(),
+        modalidad: formulario.modalidad,
+        sedePreferencia: formulario.sedePreferencia.trim(),
+      });
+
+      try {
+        await refrescarIdentidad();
+
+        setMensaje(
+          "Tu perfil de tutor fue activado correctamente."
+        );
+      } catch {
+        setMensaje(
+          "Tu perfil fue creado, pero debes actualizar tu sesión. Recarga la página."
+        );
+      }
+    } catch (error) {
+      setMensaje(
+        error.message || "No se pudo activar tu perfil de tutor."
+      );
+    } finally {
+      setGuardando(false);
+    }
   }
 
-  function cambiarEstado() {
+  async function guardarFicha(evento) {
+    evento.preventDefault();
+
+    if (
+      !formulario.biografia.trim() ||
+      !formulario.sedePreferencia.trim()
+    ) {
+      setMensaje(
+        "Completa tu biografía y tu sede de preferencia."
+      );
+      return;
+    }
+
+    setGuardando(true);
+    setMensaje("");
+
+    try {
+      await actualizarTutor(tutor.id, {
+        perfilTutor: {
+          biografia: formulario.biografia.trim(),
+          modalidad: formulario.modalidad,
+          sedePreferencia: formulario.sedePreferencia.trim(),
+        },
+      });
+
+      setMensaje("Tu ficha se guardó correctamente.");
+    } catch (error) {
+      setMensaje(
+        error.message || "No se pudo guardar tu ficha."
+      );
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  async function cambiarEstado() {
     const nuevoEstado = !perfil.activo;
 
     if (
       nuevoEstado &&
-      (!formulario.biografia.trim() || !formulario.sedePreferencia.trim())
+      (!formulario.biografia.trim() ||
+        !formulario.sedePreferencia.trim())
     ) {
-      setMensaje("Completa tu biografía y sede antes de activar el perfil.");
+      setMensaje(
+        "Completa tu biografía y sede antes de activar el perfil."
+      );
       return;
     }
 
-    actualizarTutor(tutor.id, {
-      perfilTutor: {
-        ...formulario,
-        biografia: formulario.biografia.trim(),
-        sedePreferencia: formulario.sedePreferencia.trim(),
-        activo: nuevoEstado,
-      },
-    });
+    setGuardando(true);
+    setMensaje("");
 
-    setMensaje(
-      nuevoEstado
-        ? "Tu perfil de tutor está activo."
-        : "Tu perfil de tutor está desactivado."
+    try {
+      await actualizarTutor(tutor.id, {
+        perfilTutor: {
+          biografia: formulario.biografia.trim(),
+          modalidad: formulario.modalidad,
+          sedePreferencia: formulario.sedePreferencia.trim(),
+          activo: nuevoEstado,
+        },
+      });
+
+      setMensaje(
+        nuevoEstado
+          ? "Tu perfil de tutor está activo."
+          : "Tu perfil de tutor está desactivado."
+      );
+    } catch (error) {
+      setMensaje(
+        error.message || "No se pudo cambiar el estado del perfil."
+      );
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  async function reintentarCarga() {
+    setGuardando(true);
+    setMensaje("");
+
+    try {
+      await cargarMiPerfil();
+    } catch (error) {
+      setMensaje(
+        error.message || "No se pudo recuperar tu perfil."
+      );
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  if (!rutaPropia) {
+    return (
+      <div className="mi-perfil-tutor">
+        <Header />
+        <main className="mi-perfil-tutor__contenedor">
+          <h1>No tienes permiso para modificar este perfil.</h1>
+          <Link to="/tutores">Volver al directorio</Link>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (rol === "tutor" && !tutor && (cargando || !error)) {
+    return (
+      <div className="mi-perfil-tutor">
+        <Header />
+        <main className="mi-perfil-tutor__contenedor">
+          <p>Cargando perfil...</p>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (rol === "tutor" && !tutor) {
+    return (
+      <div className="mi-perfil-tutor">
+        <Header />
+        <main className="mi-perfil-tutor__contenedor">
+          <h1>No se encontró tu perfil de tutor.</h1>
+          <p>Intenta recuperar la información desde el servidor.</p>
+
+          <button
+            type="button"
+            className="mi-perfil-tutor__boton es-primario"
+            onClick={reintentarCarga}
+            disabled={guardando}
+          >
+            {guardando ? "Consultando..." : "Volver a cargar"}
+          </button>
+
+          {mensaje && (
+            <p className="mi-perfil-tutor__mensaje" role="status">
+              {mensaje}
+            </p>
+          )}
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (!tutor && rol === "estudiante" && usuario?.rol?.includes("tutor")) {
+    return (
+      <div className="mi-perfil-tutor">
+        <Header />
+        <main className="mi-perfil-tutor__contenedor">
+          <h1>Ya tienes un perfil de tutor.</h1>
+          <p>
+            Cambia al rol de tutor para administrar tu perfil,
+            cursos y disponibilidad.
+          </p>
+
+          <button
+            type="button"
+            className="mi-perfil-tutor__boton es-primario"
+            onClick={() => cambiarRol("tutor")}
+          >
+            Cambiar al rol tutor
+          </button>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (!tutor) {
+    return (
+      <div className="mi-perfil-tutor">
+        <Header />
+
+        <main className="mi-perfil-tutor__contenedor">
+          <nav className="mi-perfil-tutor__migas">
+            <Link to="/">Inicio</Link>
+            <span>/</span>
+            <span>Activar perfil de tutor</span>
+          </nav>
+
+          <header className="mi-perfil-tutor__encabezado">
+            <div>
+              <p className="mi-perfil-tutor__etiqueta">
+                GESTIÓN DE TUTORÍAS
+              </p>
+              <h1>Conviértete en tutor</h1>
+              <p>
+                Completa tu información para activar tu perfil
+                y ofrecer tutorías a otros estudiantes.
+              </p>
+            </div>
+          </header>
+
+          <section className="mi-perfil-tutor__panel">
+            <h2>Información de tu ficha</h2>
+
+            <form onSubmit={activarPerfil}>
+              <div className="mi-perfil-tutor__campo">
+                <label htmlFor="biografia">
+                  Biografía y experiencia
+                </label>
+
+                <textarea
+                  id="biografia"
+                  name="biografia"
+                  rows={5}
+                  maxLength={600}
+                  value={formulario.biografia}
+                  onChange={cambiarCampo}
+                  placeholder="Describe tu experiencia y conocimientos..."
+                  required
+                  disabled={guardando}
+                />
+
+                <small>
+                  {formulario.biografia.length}/600 caracteres
+                </small>
+              </div>
+
+              <div className="mi-perfil-tutor__campo">
+                <label htmlFor="modalidad">
+                  Modalidad de atención
+                </label>
+
+                <select
+                  id="modalidad"
+                  name="modalidad"
+                  value={formulario.modalidad}
+                  onChange={cambiarCampo}
+                  disabled={guardando}
+                >
+                  <option value="presencial">Presencial</option>
+                  <option value="remota">Remota</option>
+                  <option value="ambas">Presencial y remota</option>
+                </select>
+              </div>
+
+              <div className="mi-perfil-tutor__campo">
+                <label htmlFor="sedePreferencia">
+                  Sede de preferencia
+                </label>
+
+                <input
+                  id="sedePreferencia"
+                  name="sedePreferencia"
+                  value={formulario.sedePreferencia}
+                  onChange={cambiarCampo}
+                  placeholder="Ej. Monterrico"
+                  maxLength={120}
+                  required
+                  disabled={guardando}
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="mi-perfil-tutor__boton es-primario"
+                disabled={guardando}
+              >
+                {guardando
+                  ? "Activando perfil..."
+                  : "Activar mi perfil de tutor"}
+              </button>
+            </form>
+
+            {mensaje && (
+              <p className="mi-perfil-tutor__mensaje" role="status">
+                {mensaje}
+              </p>
+            )}
+          </section>
+        </main>
+
+        <Footer />
+      </div>
     );
   }
 
@@ -137,15 +410,24 @@ function MiPerfilTutor() {
               <img
                 src={tutor.fotoUrl}
                 alt={`${tutor.nombres} ${tutor.apellidos}`}
-                style={{ width: "72px", height: "72px", borderRadius: "50%", objectFit: "cover", flexShrink: 0 }}
+                style={{
+                  width: "72px",
+                  height: "72px",
+                  borderRadius: "50%",
+                  objectFit: "cover",
+                  flexShrink: 0,
+                }}
               />
             ) : null}
+
             <div>
-              <p className="mi-perfil-tutor__etiqueta">GESTIÓN DE TUTORÍAS</p>
+              <p className="mi-perfil-tutor__etiqueta">
+                GESTIÓN DE TUTORÍAS
+              </p>
               <h1>Mi perfil de tutor</h1>
               <p>
-                Administra la información que verán los estudiantes en tu ficha
-                pública.
+                Administra la información que verán los estudiantes
+                en tu ficha pública.
               </p>
               <p className="mi-perfil-tutor__nombre">
                 Perfil de {tutor.nombres} {tutor.apellidos}
@@ -167,6 +449,7 @@ function MiPerfilTutor() {
             >
               Ver ficha pública
             </Link>
+
             <Link
               to={`/disponibilidad-tutor/${tutor.id}`}
               className="mi-perfil-tutor__enlace"
@@ -202,21 +485,30 @@ function MiPerfilTutor() {
               perfil.activo ? "es-peligro" : "es-primario"
             }`}
             onClick={cambiarEstado}
+            disabled={guardando}
           >
-            {perfil.activo ? "Desactivar perfil" : "Activar perfil"}
+            {guardando
+              ? "Guardando..."
+              : perfil.activo
+                ? "Desactivar perfil"
+                : "Activar perfil"}
           </button>
         </section>
 
         <section className="mi-perfil-tutor__panel">
           <h2>Información de mi ficha</h2>
+
           <p className="mi-perfil-tutor__ayuda">
-            Completa estos datos para que los estudiantes conozcan tu experiencia
-            y modalidad de atención.
+            Completa estos datos para que los estudiantes conozcan
+            tu experiencia y modalidad de atención.
           </p>
 
           <form onSubmit={guardarFicha}>
             <div className="mi-perfil-tutor__campo">
-              <label htmlFor="biografia">Biografía y experiencia</label>
+              <label htmlFor="biografia">
+                Biografía y experiencia
+              </label>
+
               <textarea
                 id="biografia"
                 name="biografia"
@@ -224,19 +516,26 @@ function MiPerfilTutor() {
                 maxLength={600}
                 value={formulario.biografia}
                 onChange={cambiarCampo}
-                placeholder="Describe tu experiencia ayudando a otros estudiantes..."
                 required
+                disabled={guardando}
               />
-              <small>{formulario.biografia.length}/600 caracteres</small>
+
+              <small>
+                {formulario.biografia.length}/600 caracteres
+              </small>
             </div>
 
             <div className="mi-perfil-tutor__campo">
-              <label htmlFor="modalidad">Modalidad de atención</label>
+              <label htmlFor="modalidad">
+                Modalidad de atención
+              </label>
+
               <select
                 id="modalidad"
                 name="modalidad"
                 value={formulario.modalidad}
                 onChange={cambiarCampo}
+                disabled={guardando}
               >
                 <option value="presencial">Presencial</option>
                 <option value="remota">Remota</option>
@@ -245,35 +544,40 @@ function MiPerfilTutor() {
             </div>
 
             <div className="mi-perfil-tutor__campo">
-              <label htmlFor="sedePreferencia">Sede de preferencia</label>
+              <label htmlFor="sedePreferencia">
+                Sede de preferencia
+              </label>
+
               <input
                 id="sedePreferencia"
                 name="sedePreferencia"
                 value={formulario.sedePreferencia}
                 onChange={cambiarCampo}
-                placeholder="Ej. Monterrico"
+                maxLength={120}
                 required
+                disabled={guardando}
               />
             </div>
 
             <button
               type="submit"
               className="mi-perfil-tutor__boton es-primario"
+              disabled={guardando}
             >
-              Guardar ficha
+              {guardando ? "Guardando..." : "Guardar ficha"}
             </button>
           </form>
-
-          {mensaje && (
-            <p className="mi-perfil-tutor__mensaje" role="status">
-              {mensaje}
-            </p>
-          )}
         </section>
 
+        {mensaje && (
+          <p className="mi-perfil-tutor__mensaje" role="status">
+            {mensaje}
+          </p>
+        )}
+
         <p className="mi-perfil-tutor__nota">
-          Esta versión guarda los cambios en el navegador para la demostración
-          del proyecto. No modifica el archivo JSON original.
+          Los cambios de tu perfil se guardan en el servidor y se
+          reflejan en tu ficha de tutor.
         </p>
       </main>
 
@@ -283,3 +587,4 @@ function MiPerfilTutor() {
 }
 
 export default MiPerfilTutor;
+

@@ -1,13 +1,22 @@
 
+
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAutenticacion } from '../hooks/useAutenticacion';
 import './Header.css';
 
 function Header({ children, variante }) {
-
   const { usuario, rol, cambiarRol, salir } = useAutenticacion();
   const { pathname } = useLocation();
   const navegar = useNavigate();
+
+  const rolesUsuario = Array.isArray(usuario?.rol)
+    ? usuario.rol
+    : [usuario?.rol].filter(Boolean);
+
+  const mostrarActivacionTutor =
+    Boolean(usuario) &&
+    rol === 'estudiante' &&
+    !rolesUsuario.includes('tutor');
 
   const enDetalleSesiones = pathname === '/sesiones'
     || (pathname.startsWith('/sesiones/')
@@ -18,7 +27,6 @@ function Header({ children, variante }) {
     || variante === 'publico'
     || pathname === '/';
 
-  // HU-5 conserva su encabezado compacto.
   if (children) {
     return <header className="hu5-header">{children}</header>;
   }
@@ -51,7 +59,6 @@ function Header({ children, variante }) {
     ];
 
   return (
-
     <header className={`app-header${esPublico ? ' app-header--publico' : ''}`}>
 
       <div className="app-header__izquierda">
@@ -63,7 +70,6 @@ function Header({ children, variante }) {
         <nav className="app-header__nav" aria-label="Navegación principal">
 
           {enlaces.map(enlace => {
-
             const activo =
               (enlace.ruta === '/mis-sesiones' && enDetalleSesiones)
               || pathname === enlace.ruta
@@ -71,7 +77,6 @@ function Header({ children, variante }) {
                 && pathname.startsWith(`${enlace.ruta}/`));
 
             return (
-
               <Link
                 key={enlace.ruta}
                 to={enlace.ruta}
@@ -80,9 +85,17 @@ function Header({ children, variante }) {
               >
                 {enlace.texto}
               </Link>
-
             );
           })}
+
+          {mostrarActivacionTutor && (
+            <Link
+              to="/mi-perfil-tutor"
+              className="app-header__btn-registro"
+            >
+              Conviértete en tutor
+            </Link>
+          )}
 
           {esPublico && (
             <a href="/#como-funciona" className="app-header__link">
@@ -128,7 +141,7 @@ function Header({ children, variante }) {
                 key={opcion}
                 type="button"
                 aria-pressed={rol === opcion}
-                disabled={!usuario.rol.includes(opcion)}
+                disabled={!rolesUsuario.includes(opcion)}
                 className={`app-header__rol-btn${rol === opcion ? ' app-header__rol-btn--activo' : ''}${rol === opcion && opcion === 'tutor' ? ' app-header__rol-btn--tutor' : ''}`}
                 onClick={() => cambiarRol(opcion)}
               >
@@ -138,8 +151,6 @@ function Header({ children, variante }) {
             ))}
 
           </div>
-
-          {/* HU-1: Acceso a Mi cuenta */}
 
           <Link
             to="/mi-cuenta"
@@ -176,8 +187,6 @@ function Header({ children, variante }) {
 
           </Link>
 
-          {/* HU-1: Cerrar sesion */}
-
           <button
             type="button"
             className="app-header__btn-login"
@@ -194,7 +203,6 @@ function Header({ children, variante }) {
       )}
 
     </header>
-
   );
 }
 

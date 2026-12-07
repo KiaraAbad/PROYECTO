@@ -10,7 +10,6 @@ import {
   validarRegistro
 } from '../utils/autenticacion';
 
-// Adapta los datos del API al formato del frontend.
 function adaptarUsuario(usuario) {
   return {
     ...usuario,
@@ -18,7 +17,6 @@ function adaptarUsuario(usuario) {
   };
 }
 
-// Elimina los datos de autenticacion del navegador.
 function limpiarSesion() {
   for (const almacen of [localStorage, sessionStorage]) {
     almacen.removeItem('token');
@@ -26,7 +24,6 @@ function limpiarSesion() {
   }
 }
 
-// Obtiene el almacenamiento de la sesion actual.
 function almacenActivo() {
   return localStorage.getItem('token')
     ? localStorage
@@ -34,28 +31,21 @@ function almacenActivo() {
 }
 
 export default function AutenticacionProvider({ children }) {
-
   const [usuario, setUsuario] = useState(null);
   const [rol, setRol] = useState(null);
   const [aviso, setAviso] = useState('');
   const [cargando, setCargando] = useState(true);
 
-  // Conserva temporalmente el catalogo compartido de HU-5.
-  // No se utiliza para validar credenciales.
   const usuarios = [
     ...usuariosDemo.filter(persona => persona.id !== usuario?.id),
     ...(usuario ? [usuario] : [])
   ];
 
-  // Recupera la identidad desde el API al recargar.
   useEffect(() => {
-
     let activo = true;
 
     async function recuperarSesion() {
-
       try {
-
         const token = localStorage.getItem('token')
           || sessionStorage.getItem('token');
 
@@ -81,18 +71,14 @@ export default function AutenticacionProvider({ children }) {
         setRol(rolSeleccionado);
 
       } catch {
-
         if (activo) {
           limpiarSesion();
           setUsuario(null);
           setRol(null);
           setAviso('Inicia sesión nuevamente.');
         }
-
       } finally {
-
         if (activo) setCargando(false);
-
       }
     }
 
@@ -101,12 +87,9 @@ export default function AutenticacionProvider({ children }) {
     return () => {
       activo = false;
     };
-
   }, []);
 
-  // Inicio de sesion mediante API.
   async function ingresar(valores) {
-
     const errores = validarIngreso(valores);
 
     if (Object.keys(errores).length) {
@@ -114,7 +97,6 @@ export default function AutenticacionProvider({ children }) {
     }
 
     try {
-
       const respuesta = await autenticacionService.ingresar({
         correo: normalizarCorreo(valores.correo),
         contrasena: valores.contrasena
@@ -122,7 +104,6 @@ export default function AutenticacionProvider({ children }) {
 
       limpiarSesion();
 
-      // Recordarme utiliza almacenamiento permanente.
       const almacen = valores.recordar
         ? localStorage
         : sessionStorage;
@@ -140,7 +121,6 @@ export default function AutenticacionProvider({ children }) {
       };
 
     } catch (error) {
-
       return {
         ok: false,
         errores: error.detalles || {},
@@ -149,9 +129,7 @@ export default function AutenticacionProvider({ children }) {
     }
   }
 
-  // Registro mediante API.
   async function registrar(valores) {
-
     const errores = validarRegistro(valores);
 
     if (Object.keys(errores).length) {
@@ -159,7 +137,6 @@ export default function AutenticacionProvider({ children }) {
     }
 
     try {
-
       await autenticacionService.registrar({
         nombres: valores.nombres.trim(),
         apellidos: valores.apellidos.trim(),
@@ -173,7 +150,6 @@ export default function AutenticacionProvider({ children }) {
       return { ok: true };
 
     } catch (error) {
-
       return {
         ok: false,
         errores: error.status === 409
@@ -184,21 +160,35 @@ export default function AutenticacionProvider({ children }) {
     }
   }
 
-  // Cambia el rol activo sin cambiar de cuenta.
   function cambiarRol(nuevoRol) {
-
     if (!usuario?.rol.includes(nuevoRol)) return;
 
     if (!['estudiante', 'tutor'].includes(nuevoRol)) return;
 
     almacenActivo().setItem('rolActivo', nuevoRol);
-
     setRol(nuevoRol);
   }
 
-  // Actualiza los datos de la cuenta.
-  async function actualizarCuenta(datos) {
+  async function refrescarIdentidad() {
+    const persona = adaptarUsuario(
+      await autenticacionService.obtenerIdentidad()
+    );
 
+    setUsuario(persona);
+
+    const nuevoRol = persona.rol.includes('tutor')
+      ? 'tutor'
+      : persona.rol.includes('estudiante')
+        ? 'estudiante'
+        : 'coordinador';
+
+    almacenActivo().setItem('rolActivo', nuevoRol);
+    setRol(nuevoRol);
+
+    return persona;
+  }
+
+  async function actualizarCuenta(datos) {
     const actualizado =
       await autenticacionService.actualizarCuenta(datos);
 
@@ -207,21 +197,12 @@ export default function AutenticacionProvider({ children }) {
     return actualizado;
   }
 
-  // Cierra la sesion.
   async function salir() {
-
     try {
-
       await autenticacionService.salir();
-
     } catch {
-
-      // Se elimina la sesion local aunque el API no responda.
-
     } finally {
-
       limpiarSesion();
-
       setUsuario(null);
       setRol(null);
       setAviso('');
@@ -236,6 +217,7 @@ export default function AutenticacionProvider({ children }) {
       ingresar,
       registrar,
       cambiarRol,
+      refrescarIdentidad,
       salir,
       aviso,
       cargando,

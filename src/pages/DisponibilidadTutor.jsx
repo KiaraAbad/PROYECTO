@@ -1,8 +1,9 @@
-import { useState } from "react";
+
+import { useState, useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
-import { useTutores } from "../hooks/useTutores";
+import { useTutores, useTutoresContext } from "../hooks/useTutores";
 import { useAutenticacion } from "../hooks/useAutenticacion";
 import "../styles/disponibilidad-tutor.css";
 
@@ -13,7 +14,6 @@ const DIAS = [
   "jueves",
   "viernes",
   "sabado",
-  "domingo",
 ];
 
 const BLOQUE_VACIO = {
@@ -28,20 +28,54 @@ const EXCEPCION_VACIA = {
   horaFin: "20:00",
 };
 
+function esHoraCompleta(hora) {
+  return /^\d{2}:00$/.test(hora);
+}
+
+function obtenerDia(fecha) {
+  const numero = new Date(`${fecha}T12:00:00Z`).getUTCDay();
+
+  return [
+    "domingo",
+    "lunes",
+    "martes",
+    "miercoles",
+    "jueves",
+    "viernes",
+    "sabado",
+  ][numero];
+}
+
+function horarioDentroDelRango(inicio, fin) {
+  return inicio >= "08:00" && fin <= "21:00";
+}
+
 function DisponibilidadTutor() {
   const { id } = useParams();
   const { usuario } = useAutenticacion();
-  const { tutores, cargando, actualizarTutor } = useTutores();
+  const { miPerfil, cargando } = useTutores();
 
+  const {
+    obtenerDisponibilidad,
+    actualizarDisponibilidadRecurrente,
+    crearExcepcion,
+    eliminarExcepcion,
+  } = useTutoresContext();
+
+  const [disponibilidad, setDisponibilidad] = useState([]);
   const [bloque, setBloque] = useState(BLOQUE_VACIO);
   const [excepcion, setExcepcion] = useState(EXCEPCION_VACIA);
   const [editando, setEditando] = useState(null);
   const [mensaje, setMensaje] = useState("");
+  const [cargandoDatos, setCargandoDatos] = useState(false);
+  const [guardando, setGuardando] = useState(false);
 
   const tutor =
-    tutores.find((item) => item.id === (id || usuario?.id || "u-001")) || null;
-
-  const disponibilidad = tutor?.disponibilidad || [];
+    miPerfil &&
+    (!id || String(id) === String(miPerfil.id)) &&
+    (!usuario?.id || String(usuario.id) === String(miPerfil.id))
+      ? miPerfil
+      : null;
 
   const recurrentes = disponibilidad.filter(
     (item) => item.tipo === "recurrente"
@@ -51,25 +85,69 @@ function DisponibilidadTutor() {
     (item) => item.tipo === "excepcion"
   );
 
-  function guardarDisponibilidad(nuevaDisponibilidad) {
-    actualizarTutor(tutor.id, {
-      disponibilidad: nuevaDisponibilidad,
-    });
-  }
+  useEffect(() => {
+    if (!tutor?.id) return;
+
+    let activo = true;
+
+    async function cargarDatos() {
+      setCargandoDatos(true);
+
+      try {
+        const resultado = await obtenerDisponibilidad();
+
+        if (activo) {
+          setDisponibilidad(
+            Array.isArray(resultado) ? resultado : []
+          );
+        }
+      } catch (error) {
+        if (activo) {
+          setMensaje(
+            error.message || "No se pudo cargar la disponibilidad."
+          );
+        }
+      } finally {
+        if (activo) {
+          setCargandoDatos(false);
+        }
+      }
+    }
+
+    cargarDatos();
+
+    return () => {
+      activo = false;
+    };
+  }, [tutor?.id]);
 
   function cambiarBloque(evento) {
     setBloque({
       ...bloque,
       [evento.target.name]: evento.target.value,
     });
+
     setMensaje("");
   }
 
-  function guardarBloque(evento) {
+  async function guardarBloque(evento) {
     evento.preventDefault();
+
+    if (
+      !esHoraCompleta(bloque.horaInicio) ||
+      !esHoraCompleta(bloque.horaFin)
+    ) {
+      setMensaje("Los horarios deben utilizar horas completas.");
+      return;
+    }
 
     if (bloque.horaInicio >= bloque.horaFin) {
       setMensaje("La hora de inicio debe ser anterior a la hora de fin.");
+      return;
+    }
+
+    if (!horarioDentroDelRango(bloque.horaInicio, bloque.horaFin)) {
+      setMensaje("Los horarios deben estar entre las 08:00 y las 21:00.");
       return;
     }
 
@@ -88,41 +166,48 @@ function DisponibilidadTutor() {
       return;
     }
 
-    const nuevo = {
-      tutorId: tutor.id,
-      tipo: "recurrente",
-      dia: bloque.dia,
-      horaInicio: bloque.horaInicio,
-      horaFin: bloque.horaFin,
-      fecha: null,
-      estado: "libre",
-    };
-
-    const actualizados =
+    const nuevosBloques =
       editando === null
-        ? [...disponibilidad, nuevo]
-        : disponibilidad.map((item) => {
-            if (item !== recurrentes[editando]) return item;
-            return nuevo;
-          });
+        ? [...recurrentes, bloque]
+        : recurrentes.map((item, indice) =>
+            indice === editando ? bloque : item
+          );
 
-    guardarDisponibilidad(actualizados);
-    setBloque(BLOQUE_VACIO);
-    setEditando(null);
-    setMensaje(
-      editando === null
-        ? "Bloque horario registrado correctamente."
-        : "Bloque horario actualizado correctamente."
-    );
+    setGuardando(true);
+    setMensaje("");
+
+    try {
+      const resultado =
+        await actualizarDisponibilidadRecurrente(nuevosBloques);
+
+      setDisponibilidad(
+        Array.isArray(resultado) ? resultado : []
+      );
+
+      setBloque(BLOQUE_VACIO);
+      setEditando(null);
+
+      setMensaje(
+        editando === null
+          ? "Horario registrado correctamente."
+          : "Horario actualizado correctamente."
+      );
+    } catch (error) {
+      setMensaje(error.message || "No se pudo guardar el horario.");
+    } finally {
+      setGuardando(false);
+    }
   }
 
   function editarBloque(item) {
     setEditando(recurrentes.indexOf(item));
+
     setBloque({
       dia: item.dia,
       horaInicio: item.horaInicio,
       horaFin: item.horaFin,
     });
+
     setMensaje("");
   }
 
@@ -132,18 +217,34 @@ function DisponibilidadTutor() {
     setMensaje("");
   }
 
-  function eliminarBloque(item) {
+  async function eliminarBloque(item) {
     if (!window.confirm("¿Deseas eliminar este bloque horario?")) return;
 
-    guardarDisponibilidad(
-      disponibilidad.filter((actual) => actual !== item)
+    const nuevosBloques = recurrentes.filter(
+      (actual) => actual !== item
     );
 
-    if (recurrentes.indexOf(item) === editando) {
-      cancelarEdicion();
-    }
+    setGuardando(true);
+    setMensaje("");
 
-    setMensaje("Bloque horario eliminado.");
+    try {
+      const resultado =
+        await actualizarDisponibilidadRecurrente(nuevosBloques);
+
+      setDisponibilidad(
+        Array.isArray(resultado) ? resultado : []
+      );
+
+      if (recurrentes.indexOf(item) === editando) {
+        cancelarEdicion();
+      }
+
+      setMensaje("Bloque horario eliminado correctamente.");
+    } catch (error) {
+      setMensaje(error.message || "No se pudo eliminar el horario.");
+    } finally {
+      setGuardando(false);
+    }
   }
 
   function cambiarExcepcion(evento) {
@@ -151,14 +252,30 @@ function DisponibilidadTutor() {
       ...excepcion,
       [evento.target.name]: evento.target.value,
     });
+
     setMensaje("");
   }
 
-  function guardarExcepcion(evento) {
+  async function guardarExcepcion(evento) {
     evento.preventDefault();
 
     if (!excepcion.fecha) {
       setMensaje("Selecciona la fecha de la excepción.");
+      return;
+    }
+
+    const dia = obtenerDia(excepcion.fecha);
+
+    if (!DIAS.includes(dia)) {
+      setMensaje("Las excepciones solo se pueden registrar de lunes a sábado.");
+      return;
+    }
+
+    if (
+      !esHoraCompleta(excepcion.horaInicio) ||
+      !esHoraCompleta(excepcion.horaFin)
+    ) {
+      setMensaje("Las horas de la excepción deben ser completas.");
       return;
     }
 
@@ -167,57 +284,77 @@ function DisponibilidadTutor() {
       return;
     }
 
-    const existe = excepciones.some(
+    if (
+      !horarioDentroDelRango(
+        excepcion.horaInicio,
+        excepcion.horaFin
+      )
+    ) {
+      setMensaje("Las excepciones deben estar entre las 08:00 y las 21:00.");
+      return;
+    }
+
+    const conflicto = excepciones.some(
       (item) =>
         item.fecha === excepcion.fecha &&
         excepcion.horaInicio < item.horaFin &&
         excepcion.horaFin > item.horaInicio
     );
 
-    if (existe) {
+    if (conflicto) {
       setMensaje("Ya existe una excepción que se cruza con ese horario.");
       return;
     }
 
-    const diaFecha = new Date(`${excepcion.fecha}T12:00:00`)
-      .getDay();
+    setGuardando(true);
+    setMensaje("");
 
-    const dia = [
-      "domingo",
-      "lunes",
-      "martes",
-      "miercoles",
-      "jueves",
-      "viernes",
-      "sabado",
-    ][diaFecha];
+    try {
+      await crearExcepcion({
+        fecha: excepcion.fecha,
+        horaInicio: excepcion.horaInicio,
+        horaFin: excepcion.horaFin,
+      });
 
-    const nueva = {
-      tutorId: tutor.id,
-      tipo: "excepcion",
-      dia,
-      horaInicio: excepcion.horaInicio,
-      horaFin: excepcion.horaFin,
-      fecha: excepcion.fecha,
-      estado: "no-disponible",
-    };
+      const resultado = await obtenerDisponibilidad();
 
-    guardarDisponibilidad([...disponibilidad, nueva]);
-    setExcepcion(EXCEPCION_VACIA);
-    setMensaje("Excepción registrada correctamente.");
+      setDisponibilidad(
+        Array.isArray(resultado) ? resultado : []
+      );
+
+      setExcepcion(EXCEPCION_VACIA);
+      setMensaje("Excepción registrada correctamente.");
+    } catch (error) {
+      setMensaje(error.message || "No se pudo registrar la excepción.");
+    } finally {
+      setGuardando(false);
+    }
   }
 
-  function eliminarExcepcion(item) {
+  async function eliminarExcepcionSeleccionada(item) {
     if (!window.confirm("¿Deseas eliminar esta excepción?")) return;
 
-    guardarDisponibilidad(
-      disponibilidad.filter((actual) => actual !== item)
-    );
+    setGuardando(true);
+    setMensaje("");
 
-    setMensaje("Excepción eliminada correctamente.");
+    try {
+      await eliminarExcepcion(item.id);
+
+      const resultado = await obtenerDisponibilidad();
+
+      setDisponibilidad(
+        Array.isArray(resultado) ? resultado : []
+      );
+
+      setMensaje("Excepción eliminada correctamente.");
+    } catch (error) {
+      setMensaje(error.message || "No se pudo eliminar la excepción.");
+    } finally {
+      setGuardando(false);
+    }
   }
 
-  if (cargando) {
+  if (cargando || cargandoDatos) {
     return (
       <div className="disponibilidad-tutor">
         <Header />
@@ -293,6 +430,7 @@ function DisponibilidadTutor() {
                   name="dia"
                   value={bloque.dia}
                   onChange={cambiarBloque}
+                  disabled={guardando}
                 >
                   {DIAS.map((dia) => (
                     <option value={dia} key={dia}>
@@ -308,9 +446,13 @@ function DisponibilidadTutor() {
                   id="horaInicio"
                   name="horaInicio"
                   type="time"
+                  min="08:00"
+                  max="21:00"
+                  step="3600"
                   value={bloque.horaInicio}
                   onChange={cambiarBloque}
                   required
+                  disabled={guardando}
                 />
               </div>
 
@@ -320,9 +462,13 @@ function DisponibilidadTutor() {
                   id="horaFin"
                   name="horaFin"
                   type="time"
+                  min="08:00"
+                  max="21:00"
+                  step="3600"
                   value={bloque.horaFin}
                   onChange={cambiarBloque}
                   required
+                  disabled={guardando}
                 />
               </div>
             </div>
@@ -331,8 +477,13 @@ function DisponibilidadTutor() {
               <button
                 className="disponibilidad-tutor__boton es-primario"
                 type="submit"
+                disabled={guardando}
               >
-                {editando === null ? "Agregar horario" : "Guardar cambios"}
+                {guardando
+                  ? "Guardando..."
+                  : editando === null
+                    ? "Agregar horario"
+                    : "Guardar cambios"}
               </button>
 
               {editando !== null && (
@@ -340,6 +491,7 @@ function DisponibilidadTutor() {
                   className="disponibilidad-tutor__boton es-secundario"
                   type="button"
                   onClick={cancelarEdicion}
+                  disabled={guardando}
                 >
                   Cancelar
                 </button>
@@ -356,7 +508,7 @@ function DisponibilidadTutor() {
               {recurrentes.map((item) => (
                 <article
                   className="disponibilidad-tutor__elemento"
-                  key={`${item.dia}-${item.horaInicio}-${item.horaFin}`}
+                  key={item.id || `${item.dia}-${item.horaInicio}-${item.horaFin}`}
                 >
                   <div>
                     <strong>
@@ -372,13 +524,16 @@ function DisponibilidadTutor() {
                       type="button"
                       className="disponibilidad-tutor__boton es-secundario"
                       onClick={() => editarBloque(item)}
+                      disabled={guardando}
                     >
                       Editar
                     </button>
+
                     <button
                       type="button"
                       className="disponibilidad-tutor__boton es-peligro"
                       onClick={() => eliminarBloque(item)}
+                      disabled={guardando}
                     >
                       Eliminar
                     </button>
@@ -391,9 +546,9 @@ function DisponibilidadTutor() {
 
         <section className="disponibilidad-tutor__panel">
           <h2>Registrar una excepción por fecha</h2>
+
           <p>
-            Utiliza esta opción para indicar que no atenderás durante
-            un horario concreto en una fecha determinada.
+            Indica las fechas y horas en las que no podrás atender tutorías.
           </p>
 
           <form onSubmit={guardarExcepcion}>
@@ -407,6 +562,7 @@ function DisponibilidadTutor() {
                   value={excepcion.fecha}
                   onChange={cambiarExcepcion}
                   required
+                  disabled={guardando}
                 />
               </div>
 
@@ -416,9 +572,13 @@ function DisponibilidadTutor() {
                   id="excepcionInicio"
                   name="horaInicio"
                   type="time"
+                  min="08:00"
+                  max="21:00"
+                  step="3600"
                   value={excepcion.horaInicio}
                   onChange={cambiarExcepcion}
                   required
+                  disabled={guardando}
                 />
               </div>
 
@@ -428,9 +588,13 @@ function DisponibilidadTutor() {
                   id="excepcionFin"
                   name="horaFin"
                   type="time"
+                  min="08:00"
+                  max="21:00"
+                  step="3600"
                   value={excepcion.horaFin}
                   onChange={cambiarExcepcion}
                   required
+                  disabled={guardando}
                 />
               </div>
             </div>
@@ -439,8 +603,9 @@ function DisponibilidadTutor() {
               <button
                 type="submit"
                 className="disponibilidad-tutor__boton es-primario"
+                disabled={guardando}
               >
-                Registrar excepción
+                {guardando ? "Guardando..." : "Registrar excepción"}
               </button>
             </div>
           </form>
@@ -454,7 +619,7 @@ function DisponibilidadTutor() {
               {excepciones.map((item) => (
                 <article
                   className="disponibilidad-tutor__elemento"
-                  key={`${item.fecha}-${item.horaInicio}-${item.horaFin}`}
+                  key={item.id}
                 >
                   <div>
                     <strong>{item.fecha}</strong>
@@ -467,7 +632,8 @@ function DisponibilidadTutor() {
                   <button
                     type="button"
                     className="disponibilidad-tutor__boton es-peligro"
-                    onClick={() => eliminarExcepcion(item)}
+                    onClick={() => eliminarExcepcionSeleccionada(item)}
+                    disabled={guardando}
                   >
                     Eliminar
                   </button>
@@ -484,8 +650,7 @@ function DisponibilidadTutor() {
         )}
 
         <p className="disponibilidad-tutor__nota">
-          Los horarios y las excepciones se guardan en los datos compartidos
-          del tutor para esta demostración.
+          Los horarios y las excepciones se guardan en el servidor.
         </p>
       </main>
 
