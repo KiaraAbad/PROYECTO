@@ -41,10 +41,10 @@ function ModalSolicitud({ tutor, bloque, onCerrar, onEnviada }) {
     ? mensajeSolapamiento(cruce, "estudiante", "Elige otro bloque o cancela la sesión anterior.")
     : "";
 
-  function enviar(evento) {
+  async function enviar(evento) {
     evento.preventDefault();
     const curso = cursos.find((item) => item.codigo === codigoCurso);
-    const resultado = solicitar({
+    const resultado = await solicitar({
       tutorId: tutor.id,
       curso: curso ? { codigo: curso.codigo, nombre: curso.nombre } : null,
       tema,

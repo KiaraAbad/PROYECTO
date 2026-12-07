@@ -54,12 +54,12 @@ function ModalProponerHorario({ sesion, rol, sesionesTutor, onProponer, onCerrar
     setError("");
   }
 
-  function enviar() {
+  async function enviar() {
     if (!elegido) {
       setError("Elige un bloque libre de la grilla.");
       return;
     }
-    const resultado = onProponer(elegido, mensaje);
+    const resultado = await onProponer(elegido, mensaje);
     if (resultado.ok) {
       onCerrar();
     } else {

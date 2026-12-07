@@ -31,8 +31,8 @@ function Solicitudes() {
   ) : [];
 
 
-  function responder(solicitud, accion, mensajeExito) {
-    const resultado = accion();
+  async function responder(solicitud, accion, mensajeExito) {
+    const resultado = await accion();
     setErrores((anterior) => ({
       ...anterior,
       [solicitud.codigo]: resultado.ok ? "" : resultado.error.mensaje,
@@ -41,14 +41,14 @@ function Solicitudes() {
     return resultado;
   }
 
-  function manejarRechazo(codigo, motivo) {
-    const resultado = rechazar(codigo, motivo);
+  async function manejarRechazo(codigo, motivo) {
+    const resultado = await rechazar(codigo, motivo);
     if (resultado.ok) avisar("exito", "Solicitud rechazada. Le avisaremos al estudiante.");
     return resultado;
   }
 
-  function manejarPropuesta(solicitud, horario, mensaje) {
-    const resultado = proponer(solicitud.codigo, horario, mensaje);
+  async function manejarPropuesta(solicitud, horario, mensaje) {
+    const resultado = await proponer(solicitud.codigo, horario, mensaje);
     if (resultado.ok) avisar("exito", "Propuesta enviada. Te avisaremos cuando el estudiante responda.");
     return resultado;
   }
