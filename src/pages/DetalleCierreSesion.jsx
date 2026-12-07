@@ -1,19 +1,19 @@
 import { Link, useParams } from 'react-router-dom';
-import { useHu5 } from '../hooks/useHu5';
+import { useCierreSesiones } from '../hooks/useCierreSesiones';
 import { useMisValoraciones } from '../hooks/useValoraciones';
-import EstadoConsultaHu5 from '../components/sesiones/EstadoConsultaHu5';
+import EstadoConsultaCierres from '../components/sesiones/EstadoConsultaCierres';
 import AccionValoracion from '../components/sesiones/AccionValoracion';
 import { BadgeEstadoSesion, EstadoVacio } from '../components/sesiones/ElementosSesion';
 import { formatearFecha, formatearFechaHora, ventanaCierre } from '../utils/sesiones';
 
 export default function DetalleCierreSesion() {
   const { codigo } = useParams();
-  const hu5 = useHu5();
-  const { obtenerSesion, obtenerUsuario, rol } = hu5;
+  const cierres = useCierreSesiones();
+  const { obtenerSesion, obtenerUsuario, rol } = cierres;
   const sesion = obtenerSesion(codigo);
-  const valoraciones = useMisValoraciones(hu5.token, rol === 'estudiante' && sesion?.estado === 'realizada');
+  const valoraciones = useMisValoraciones(cierres.token, rol === 'estudiante' && sesion?.estado === 'realizada');
 
-  if (hu5.cargando || hu5.error) return <EstadoConsultaHu5 {...hu5} />;
+  if (cierres.cargando || cierres.error) return <EstadoConsultaCierres {...cierres} />;
 
   if (!sesion) {
     return (

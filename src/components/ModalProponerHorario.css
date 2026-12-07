@@ -167,3 +167,23 @@
   align-items: center;
   justify-content: center;
 }
+
+.proponer-horario__cabecera-semana {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.proponer-horario__controles-semana {
+  display: flex;
+  gap: 8px;
+}
+
+.proponer-horario__rango {
+  margin: 0 0 10px 0;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}

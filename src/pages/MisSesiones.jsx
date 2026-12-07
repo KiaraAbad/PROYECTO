@@ -7,7 +7,7 @@ import EstadoVacioAgenda from "../components/EstadoVacioAgenda";
 import EsqueletoSesiones from "../components/EsqueletoSesiones";
 import AccionValoracion from "../components/sesiones/AccionValoracion";
 import { useSesiones } from "../hooks/useSesiones";
-import { useHu5 } from "../hooks/useHu5";
+import { useCierreSesiones } from "../hooks/useCierreSesiones";
 import { useMisValoraciones } from "../hooks/useValoraciones";
 import { ETIQUETAS_ESTADO, filtrarSesiones, separarProximasHistorial } from "../utils/reglasSesion";
 import "../styles/sesiones-comun.css";
@@ -16,15 +16,14 @@ import "../styles/mis-sesiones.css";
 function MisSesiones() {
   const { usuario, rol } = useSesiones();
   const [parametros] = useSearchParams();
-  const { sesiones, cargando } = useSesiones(usuario?.id);
-  const hu5 = useHu5();
-  const valoraciones = useMisValoraciones(hu5.token, rol === "estudiante");
-  const porSesion = new Map(valoraciones.datos?.map(valoracion => [valoracion.sesionCodigo, valoracion]));
+  const { sesiones, cargando, errorCarga, recargar } = useSesiones(usuario?.id);
+  const cierres = useCierreSesiones();
+  const valoraciones = useMisValoraciones(cierres.token, rol === "estudiante");
+  const porSesion = new Map(valoraciones.datos?.map((valoracion) => [valoracion.sesionCodigo, valoracion]));
 
   const [estado, setEstado] = useState("");
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
-
 
   const mostrarVacio = parametros.get("vacio") === "1";
   const propias = mostrarVacio || !usuario ? [] : sesiones.filter((sesion) =>
@@ -46,9 +45,20 @@ function MisSesiones() {
     setHasta("");
   }
 
-
   function renderContenido() {
     if (cargando) return <EsqueletoSesiones cantidad={4} />;
+
+    if (errorCarga) {
+      return (
+        <EstadoVacioAgenda
+          icono="!"
+          titulo="No pudimos cargar tus sesiones"
+          mensaje={errorCarga.mensaje || "Revisa tu conexión e inténtalo nuevamente."}
+          textoAccion="Reintentar"
+          onAccion={recargar}
+        />
+      );
+    }
 
     if (propias.length === 0) {
       return (
@@ -105,7 +115,7 @@ function MisSesiones() {
                   rol={rol}
                   compacta
                   accionValoracion={valoraciones.datos && (
-                    <AccionValoracion sesion={hu5.obtenerSesion(sesion.codigo)} valoracion={porSesion.get(sesion.codigo)} />
+                    <AccionValoracion sesion={cierres.obtenerSesion(sesion.codigo)} valoracion={porSesion.get(sesion.codigo)} />
                   )}
                 />
               ))}

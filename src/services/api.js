@@ -1,6 +1,24 @@
-const BASE_URL = (
+const RAW_API_URL = (
   import.meta.env.VITE_API_URL || 'http://localhost:3001/api'
 ).replace(/\/$/, '');
+
+export const BASE_URL = RAW_API_URL.endsWith('/api')
+  ? RAW_API_URL
+  : `${RAW_API_URL}/api`;
+
+const TIMEOUT_MS = 15000;
+
+function construirSenal(signal) {
+  const timeoutSignal =
+    typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+      ? AbortSignal.timeout(TIMEOUT_MS)
+      : undefined;
+
+  if (signal && timeoutSignal && typeof AbortSignal.any === 'function') {
+    return AbortSignal.any([signal, timeoutSignal]);
+  }
+  return signal || timeoutSignal;
+}
 
 export const request = async (method, path, body, options = {}) => {
   const headers = {
@@ -19,7 +37,7 @@ export const request = async (method, path, body, options = {}) => {
   const res = await fetch(`${BASE_URL}${path}`, {
     method,
     headers,
-    signal: options.signal,
+    signal: construirSenal(options.signal),
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 

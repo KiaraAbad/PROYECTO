@@ -1,56 +1,61 @@
 import { useState } from "react";
 import Modal from "./Modal";
+import { useDisponibilidadTutor } from "../hooks/useTutores";
 import { capitalizar, formatearFechaLarga, sumarMinutos, aMinutos } from "../utils/reglasSesion";
 import "../styles/sesiones-comun.css";
 import "./ModalProponerHorario.css";
 
-const DIAS = [
-  { etiqueta: "Lun 16", fecha: "2026-11-16" },
-  { etiqueta: "Mar 17", fecha: "2026-11-17" },
-  { etiqueta: "Mié 18", fecha: "2026-11-18" },
-  { etiqueta: "Jue 19", fecha: "2026-11-19" },
-  { etiqueta: "Vie 20", fecha: "2026-11-20" },
-  { etiqueta: "Sáb 21", fecha: "2026-11-21" },
-];
-
-const DISPONIBILIDAD = {
-  "08:00": ["l", "l", "-", "o", "l", "-"],
-  "09:00": ["o", "l", "l", "-", "l", "l"],
-  "16:00": ["l", "l", "l", "-", "l", "-"],
-  "17:00": ["l", "l", "-", "-", "o", "-"],
-  "18:00": ["l", "-", "l", "l", "-", "-"],
-};
-
-const HORAS = Object.keys(DISPONIBILIDAD);
-
 function ModalProponerHorario({ sesion, rol, sesionesTutor, onProponer, onCerrar }) {
+  const [semanaIndice, setSemanaIndice] = useState(0);
   const [elegido, setElegido] = useState(null);
   const [mensaje, setMensaje] = useState("");
   const [error, setError] = useState("");
+
+  const {
+    disponibilidad,
+    cargando: cargandoDisponibilidad,
+    error: errorDisponibilidad,
+  } = useDisponibilidadTutor(sesion.tutorId, semanaIndice, true);
 
   const esReprogramacion = sesion.estado === "programada";
   const contraparte = rol === "tutor" ? sesion.estudiante : sesion.tutor;
   const duracion = aMinutos(sesion.horaFin) - aMinutos(sesion.horaInicio);
 
-  function estadoDeCelda(hora, dia, indice) {
-    if (sesion.fecha === dia.fecha && sesion.horaInicio === hora) return "solicitado";
-    if (elegido && elegido.fecha === dia.fecha && elegido.horaInicio === hora) return "propuesto";
+  const dias = disponibilidad?.dias ?? [];
+  const horas = disponibilidad?.horas ?? [];
+  const bloques = disponibilidad?.bloques ?? [];
+  const mapaBloques = new Map(
+    bloques.map((bloque) => [`${bloque.fecha}|${bloque.horaInicio}`, bloque])
+  );
+
+  function estadoDeCelda(hora, dia) {
+    if (sesion.fecha === dia.fechaISO && sesion.horaInicio === hora) return "solicitado";
+    if (elegido && elegido.fecha === dia.fechaISO && elegido.horaInicio === hora) return "propuesto";
+
+    const bloque = mapaBloques.get(`${dia.fechaISO}|${hora}`);
+    if (!bloque || bloque.estado === null || bloque.estado === "no-disponible" || bloque.vencido) {
+      return "no-disponible";
+    }
+
     const ocupadoPorSesion = sesionesTutor.some(
       (otra) =>
         otra.codigo !== sesion.codigo &&
-        otra.estado === "programada" &&
-        otra.fecha === dia.fecha &&
-        otra.horaInicio === hora
+        ["programada", "horario-propuesto"].includes(otra.estado) &&
+        otra.fecha === dia.fechaISO &&
+        aMinutos(hora) < aMinutos(otra.horaFin) &&
+        aMinutos(otra.horaInicio) < aMinutos(hora) + duracion
     );
-    if (ocupadoPorSesion) return "ocupado";
-    const base = DISPONIBILIDAD[hora][indice];
-    if (base === "l") return "libre";
-    if (base === "o") return "ocupado";
-    return "no-disponible";
+    if (ocupadoPorSesion || bloque.estado === "ocupado") return "ocupado";
+
+    return "libre";
   }
 
   function elegir(hora, dia) {
-    setElegido({ fecha: dia.fecha, horaInicio: hora, horaFin: sumarMinutos(hora, duracion) });
+    setElegido({
+      fecha: dia.fechaISO,
+      horaInicio: hora,
+      horaFin: sumarMinutos(hora, duracion),
+    });
     setError("");
   }
 
@@ -109,8 +114,9 @@ function ModalProponerHorario({ sesion, rol, sesionesTutor, onProponer, onCerrar
           />
 
           <p
-            className={`proponer-horario__nuevo proponer-horario__nuevo--separado ${elegido ? "" : "proponer-horario__nuevo--vacio"
-              }`}
+            className={`proponer-horario__nuevo proponer-horario__nuevo--separado ${
+              elegido ? "" : "proponer-horario__nuevo--vacio"
+            }`}
           >
             {elegido
               ? `Nuevo bloque: ${formatearFechaLarga(elegido.fecha)}, ${elegido.horaInicio} a ${elegido.horaFin}`
@@ -119,30 +125,63 @@ function ModalProponerHorario({ sesion, rol, sesionesTutor, onProponer, onCerrar
         </div>
 
         <div>
-          <p className="proponer-horario__etiqueta">
-            {rol === "tutor"
-              ? "Elige el reemplazo en tu disponibilidad"
-              : "Elige el reemplazo en la disponibilidad del tutor"}
-          </p>
-
-          <div className="grilla-reemplazo" role="group" aria-label="Disponibilidad de la semana">
-            <span />
-            {DIAS.map((dia) => (
-              <span key={dia.fecha} className="grilla-reemplazo__dia">
-                {dia.etiqueta}
-              </span>
-            ))}
-
-            {HORAS.map((hora) => (
-              <GrillaFila
-                key={hora}
-                hora={hora}
-                celdas={DIAS.map((dia, indice) => ({ dia, estado: estadoDeCelda(hora, dia, indice) }))}
-                etiquetas={etiquetas}
-                onElegir={elegir}
-              />
-            ))}
+          <div className="proponer-horario__cabecera-semana">
+            <p className="proponer-horario__etiqueta">
+              {rol === "tutor"
+                ? "Elige el reemplazo en tu disponibilidad"
+                : "Elige el reemplazo en la disponibilidad del tutor"}
+            </p>
+            <div className="proponer-horario__controles-semana">
+              <button
+                type="button"
+                className="sesion-btn sesion-btn--contorno sesion-btn--chico"
+                disabled={semanaIndice <= 0}
+                onClick={() => setSemanaIndice((actual) => Math.max(0, actual - 1))}
+              >
+                Semana anterior
+              </button>
+              <button
+                type="button"
+                className="sesion-btn sesion-btn--contorno sesion-btn--chico"
+                onClick={() => setSemanaIndice((actual) => actual + 1)}
+              >
+                Semana siguiente
+              </button>
+            </div>
           </div>
+
+          {disponibilidad?.rango && (
+            <p className="proponer-horario__rango">{disponibilidad.rango}</p>
+          )}
+
+          {cargandoDisponibilidad ? (
+            <p role="status">Cargando disponibilidad del tutor...</p>
+          ) : errorDisponibilidad ? (
+            <p className="modal-campo__error" role="alert">
+              {errorDisponibilidad}
+            </p>
+          ) : !disponibilidad?.tieneHorariosRegistrados ? (
+            <p>El tutor aún no tiene horarios recurrentes disponibles.</p>
+          ) : (
+            <div className="grilla-reemplazo" role="group" aria-label="Disponibilidad de la semana">
+              <span />
+              {dias.map((dia) => (
+                <span key={dia.fechaISO} className="grilla-reemplazo__dia">
+                  {dia.etiqueta} {dia.fechaNum}
+                </span>
+              ))}
+
+              {horas.map((fila) => (
+                <GrillaFila
+                  key={fila.hora}
+                  hora={fila.hora}
+                  celdas={dias.map((dia) => ({ dia, estado: estadoDeCelda(fila.hora, dia) }))}
+                  etiquetas={etiquetas}
+                  onElegir={elegir}
+                />
+              ))}
+            </div>
+          )}
 
           <div className="grilla-reemplazo__leyenda">
             <span className="grilla-reemplazo__leyenda-item">
@@ -185,10 +224,10 @@ function GrillaFila({ hora, celdas, etiquetas, onElegir }) {
         if (estado === "libre" || estado === "propuesto") {
           return (
             <button
-              key={dia.fecha}
+              key={dia.fechaISO}
               type="button"
               className={clase}
-              aria-label={`${dia.etiqueta} ${hora}: ${estado}`}
+              aria-label={`${dia.etiqueta} ${dia.fechaNum} ${hora}: ${estado}`}
               onClick={() => onElegir(hora, dia)}
             >
               {etiquetas[estado]}
@@ -196,7 +235,7 @@ function GrillaFila({ hora, celdas, etiquetas, onElegir }) {
           );
         }
         return (
-          <div key={dia.fecha} className={clase}>
+          <div key={dia.fechaISO} className={clase}>
             {etiquetas[estado] && (
               <span className="grilla-reemplazo__texto-celda">{etiquetas[estado]}</span>
             )}

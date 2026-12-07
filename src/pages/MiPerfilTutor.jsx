@@ -1,5 +1,4 @@
-
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
@@ -35,7 +34,7 @@ function MiPerfilTutor() {
     cargarMiPerfil,
   } = useTutoresContext();
 
-  const [formulario, setFormulario] = useState(FORMULARIO_VACIO);
+  const [borrador, setBorrador] = useState(null);
   const [mensaje, setMensaje] = useState("");
   const [guardando, setGuardando] = useState(false);
 
@@ -51,23 +50,23 @@ function MiPerfilTutor() {
 
   const perfil = tutor?.perfilTutor || {};
 
-  useEffect(() => {
-    if (!tutor) return;
-
-    setFormulario({
-      biografia: perfil.biografia || "",
-      modalidad: perfil.modalidad || "ambas",
-      sedePreferencia: perfil.sedePreferencia || "",
-    });
-  }, [tutor?.id]);
+  const formulario = borrador ?? (
+    tutor
+      ? {
+          biografia: perfil.biografia || "",
+          modalidad: perfil.modalidad || "ambas",
+          sedePreferencia: perfil.sedePreferencia || "",
+        }
+      : FORMULARIO_VACIO
+  );
 
   function cambiarCampo(evento) {
     const { name, value } = evento.target;
 
-    setFormulario((actual) => ({
-      ...actual,
+    setBorrador({
+      ...formulario,
       [name]: value,
-    }));
+    });
 
     setMensaje("");
   }
@@ -94,6 +93,7 @@ function MiPerfilTutor() {
         modalidad: formulario.modalidad,
         sedePreferencia: formulario.sedePreferencia.trim(),
       });
+      setBorrador(null);
 
       try {
         await refrescarIdentidad();
@@ -139,6 +139,7 @@ function MiPerfilTutor() {
           sedePreferencia: formulario.sedePreferencia.trim(),
         },
       });
+      setBorrador(null);
 
       setMensaje("Tu ficha se guardó correctamente.");
     } catch (error) {

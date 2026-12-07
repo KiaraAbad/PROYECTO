@@ -3,9 +3,9 @@ import Header from '../Header';
 import Footer from '../Footer';
 import { useSesiones } from '../../hooks/useSesiones';
 import '../../styles/sesiones-comun.css';
-import '../../styles/hu5.css';
-import '../../styles/hu5-cierre-material.css';
-import '../../styles/hu5-listados.css';
+import '../../styles/sesiones-base.css';
+import '../../styles/cierre-material.css';
+import '../../styles/sesiones-listados.css';
 
 export default function SesionesLayout() {
   const { rol, notificacion, cerrarNotificacion } = useSesiones();

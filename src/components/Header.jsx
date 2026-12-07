@@ -1,5 +1,3 @@
-
-
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAutenticacion } from '../hooks/useAutenticacion';
 import './Header.css';
@@ -12,6 +10,12 @@ function Header({ children, variante }) {
   const rolesUsuario = Array.isArray(usuario?.rol)
     ? usuario.rol
     : [usuario?.rol].filter(Boolean);
+
+  const esSoloCoordinador =
+    Boolean(usuario) &&
+    rol === 'coordinador' &&
+    !rolesUsuario.includes('estudiante') &&
+    !rolesUsuario.includes('tutor');
 
   const mostrarActivacionTutor =
     Boolean(usuario) &&
@@ -31,45 +35,43 @@ function Header({ children, variante }) {
     return <header className="hu5-header">{children}</header>;
   }
 
-  const enlaces = esPublico
-    ? [
+  let enlaces;
+  if (esPublico) {
+    enlaces = [
       { texto: 'Inicio', ruta: '/' },
-      { texto: 'Directorio', ruta: '/tutores' }
-    ]
-    : [
       { texto: 'Directorio', ruta: '/tutores' },
-
+    ];
+  } else if (esSoloCoordinador) {
+    enlaces = [
+      { texto: 'Directorio', ruta: '/tutores' },
+      { texto: 'Mi cuenta', ruta: '/mi-cuenta' },
+    ];
+  } else {
+    enlaces = [
+      { texto: 'Directorio', ruta: '/tutores' },
       ...(rol === 'tutor'
         ? [
-          { texto: 'Mi perfil', ruta: '/mi-perfil-tutor' },
-          { texto: 'Solicitudes', ruta: '/solicitudes' }
-        ]
+            { texto: 'Mi perfil', ruta: '/mi-perfil-tutor' },
+            { texto: 'Solicitudes', ruta: '/solicitudes' },
+          ]
         : []),
-
       { texto: 'Mis sesiones', ruta: '/mis-sesiones' },
       { texto: 'Historial', ruta: '/sesiones/historial' },
-
       ...(rol === 'tutor'
-        ? [
-          { texto: 'Resumen de horas', ruta: '/sesiones/resumen' }
-        ]
-        : [
-          { texto: 'Mis calificaciones', ruta: '/mis-calificaciones' }
-        ]),
+        ? [{ texto: 'Resumen de horas', ruta: '/sesiones/resumen' }]
+        : [{ texto: 'Mis calificaciones', ruta: '/mis-calificaciones' }]),
     ];
+  }
 
   return (
     <header className={`app-header${esPublico ? ' app-header--publico' : ''}`}>
-
       <div className="app-header__izquierda">
-
         <Link to="/" className="app-header__logo">
           Tutorías entre pares
         </Link>
 
         <nav className="app-header__nav" aria-label="Navegación principal">
-
-          {enlaces.map(enlace => {
+          {enlaces.map((enlace) => {
             const activo =
               (enlace.ruta === '/mis-sesiones' && enDetalleSesiones)
               || pathname === enlace.ruta
@@ -102,15 +104,11 @@ function Header({ children, variante }) {
               Cómo funciona
             </a>
           )}
-
         </nav>
-
       </div>
 
       {!usuario ? (
-
         <div className="app-header__acciones-publicas">
-
           <Link to="/login" className="app-header__btn-login">
             Iniciar sesión
           </Link>
@@ -122,35 +120,29 @@ function Header({ children, variante }) {
           <Link to="/mis-sesiones" className="app-header__link">
             Mis sesiones
           </Link>
-
         </div>
-
       ) : (
-
         <div className="app-header__derecha">
-
-          <div
-            className="app-header__rol-switch"
-            role="group"
-            aria-label="Cambio de rol"
-          >
-
-            {['estudiante', 'tutor'].map(opcion => (
-
-              <button
-                key={opcion}
-                type="button"
-                aria-pressed={rol === opcion}
-                disabled={!rolesUsuario.includes(opcion)}
-                className={`app-header__rol-btn${rol === opcion ? ' app-header__rol-btn--activo' : ''}${rol === opcion && opcion === 'tutor' ? ' app-header__rol-btn--tutor' : ''}`}
-                onClick={() => cambiarRol(opcion)}
-              >
-                {opcion === 'tutor' ? 'Tutor' : 'Estudiante'}
-              </button>
-
-            ))}
-
-          </div>
+          {!esSoloCoordinador && (
+            <div
+              className="app-header__rol-switch"
+              role="group"
+              aria-label="Cambio de rol"
+            >
+              {['estudiante', 'tutor'].map((opcion) => (
+                <button
+                  key={opcion}
+                  type="button"
+                  aria-pressed={rol === opcion}
+                  disabled={!rolesUsuario.includes(opcion)}
+                  className={`app-header__rol-btn${rol === opcion ? ' app-header__rol-btn--activo' : ''}${rol === opcion && opcion === 'tutor' ? ' app-header__rol-btn--tutor' : ''}`}
+                  onClick={() => cambiarRol(opcion)}
+                >
+                  {opcion === 'tutor' ? 'Tutor' : 'Estudiante'}
+                </button>
+              ))}
+            </div>
+          )}
 
           <Link
             to="/mi-cuenta"
@@ -158,9 +150,7 @@ function Header({ children, variante }) {
             title="Ir a mi cuenta"
             style={{ textDecoration: 'none', color: 'inherit' }}
           >
-
             {usuario.fotoUrl ? (
-
               <img
                 src={usuario.fotoUrl}
                 alt="Mi perfil"
@@ -168,23 +158,19 @@ function Header({ children, variante }) {
                 referrerPolicy="no-referrer"
                 style={{ objectFit: 'cover' }}
               />
-
             ) : (
-
               <div
                 className="app-header__avatar"
                 aria-hidden="true"
               >
                 {usuario.nombres[0]}{usuario.apellidos[0]}
               </div>
-
             )}
 
             <span className="app-header__usuario-nombre">
               {usuario.nombres.split(' ')[0]}{' '}
               {usuario.apellidos.split(' ')[0]}
             </span>
-
           </Link>
 
           <button
@@ -197,11 +183,8 @@ function Header({ children, variante }) {
           >
             Cerrar sesión
           </button>
-
         </div>
-
       )}
-
     </header>
   );
 }

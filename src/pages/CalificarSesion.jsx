@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
-import { useHu5 } from '../hooks/useHu5';
+import { useCierreSesiones } from '../hooks/useCierreSesiones';
 import { useMisValoraciones } from '../hooks/useValoraciones';
 import valoracionesService, { mensajeValoraciones } from '../services/valoracionesService';
 import { puedeCalificar } from '../utils/valoraciones';
@@ -12,12 +12,12 @@ export default function CalificarSesion() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const codigo = params.get('codigo');
-  const hu5 = useHu5();
-  const consulta = useMisValoraciones(hu5.token, Boolean(codigo));
-  const sesion = codigo ? hu5.obtenerSesion(codigo) : null;
+  const cierres = useCierreSesiones();
+  const consulta = useMisValoraciones(cierres.token, Boolean(codigo));
+  const sesion = codigo ? cierres.obtenerSesion(codigo) : null;
   const yaCalificada = consulta.datos?.some(valoracion => valoracion.sesionCodigo === codigo);
-  const cargando = codigo && (hu5.cargando || consulta.cargando);
-  const errorConsulta = codigo && (hu5.error || consulta.error);
+  const cargando = codigo && (cierres.cargando || consulta.cargando);
+  const errorConsulta = codigo && (cierres.error || consulta.error);
   const disponible = !cargando && !errorConsulta && !yaCalificada && puedeCalificar(sesion);
 
   const [puntajeGeneral, setPuntajeGeneral] = useState(5);
@@ -39,7 +39,7 @@ export default function CalificarSesion() {
         puntaje: puntajeGeneral,
         aspectos: { claridad, puntualidad, dominio },
         comentario: comentario.trim(),
-      }, hu5.token);
+      }, cierres.token);
       navigate('/mis-calificaciones', { replace: true });
     } catch (err) {
       setError(mensajeValoraciones(err));
@@ -58,7 +58,7 @@ export default function CalificarSesion() {
           {errorConsulta && (
             <div role="alert">
               <p>{errorConsulta}</p>
-              <button type="button" onClick={hu5.error ? hu5.recargar : consulta.recargar}>Volver a intentar</button>
+              <button type="button" onClick={cierres.error ? cierres.recargar : consulta.recargar}>Volver a intentar</button>
             </div>
           )}
           {yaCalificada && <p>Ya calificaste esta sesión. <Link to="/mis-calificaciones">Ver mis calificaciones</Link></p>}

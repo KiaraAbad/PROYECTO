@@ -73,7 +73,20 @@ export function ventanaCierre(sesion, ahora = new Date()) {
 export function validarCierre(datos, { borrador = false } = {}) {
   const errores = {};
 
-  // El borrador puede estar incompleto. El cierre final exige ambas respuestas.
+  // El borrador puede estar incompleto, pero si indica duración debe respetar el contrato.
+  const hayAusencia = datos.asistenciaEstudiante === false || datos.asistenciaTutor === false;
+  if (borrador && datos.duracionRealMin != null) {
+    const minutos = Number(datos.duracionRealMin);
+    const validaAusencia = hayAusencia && minutos === 0;
+    const duracionValida = Number.isInteger(minutos)
+      && minutos >= 15
+      && minutos <= 240
+      && minutos % 15 === 0;
+    if (!validaAusencia && !duracionValida) {
+      errores.duracionRealMin = 'Selecciona una duración de 15 a 240 minutos, en intervalos de 15.';
+    }
+  }
+
   if (!borrador) {
     if (typeof datos.asistenciaEstudiante !== 'boolean') {
       errores.asistenciaEstudiante = 'Indica si asistió el estudiante.';

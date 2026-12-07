@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useHu5 } from '../hooks/useHu5';
-import EstadoConsultaHu5 from '../components/sesiones/EstadoConsultaHu5';
+import { useCierreSesiones } from '../hooks/useCierreSesiones';
+import EstadoConsultaCierres from '../components/sesiones/EstadoConsultaCierres';
 import {
   BadgeEstadoSesion,
   EstadoVacio,
@@ -212,7 +212,7 @@ function CierreGuardado({ sesion }) {
 }
 
 function FormularioCierre({ sesion }) {
-  const { guardarBorrador, cerrarSesion } = useHu5();
+  const { guardarBorrador, cerrarSesion } = useCierreSesiones();
   const navegar = useNavigate();
   const cierre = sesion.cierre ?? {};
   // El estado conserva lo escrito y vuelve a dibujar el formulario al cambiar.
@@ -262,6 +262,15 @@ function FormularioCierre({ sesion }) {
   }
 
   function datosFormulario() {
+    if (hayInasistencia) {
+      return {
+        asistenciaEstudiante: formulario.asistenciaEstudiante,
+        asistenciaTutor: formulario.asistenciaTutor,
+        duracionRealMin: 0,
+        notas: '',
+        temasPendientes: '',
+      };
+    }
     return {
       ...formulario,
       duracionRealMin: formulario.duracionRealMin === ''
@@ -417,7 +426,7 @@ function FormularioCierre({ sesion }) {
                     Si vuelves a marcar que ambos asistieron, recuperarás el texto del formulario.
                   </span>
                 )}
-              <div className="hu5-field-meta hu5-sr-only" hidden={hayInasistencia}>
+                <div className="hu5-field-meta hu5-sr-only" hidden={hayInasistencia}>
                   <span className="hu5-help" id="notas-ayuda">
                     Anotaciones visibles para el estudiante; no son una calificación.
                   </span>
@@ -445,7 +454,7 @@ function FormularioCierre({ sesion }) {
                   aria-invalid={Boolean(errores.temasPendientes)}
                   aria-describedby={errores.temasPendientes ? 'pendientes-error' : undefined}
                 />
-              <span className="hu5-counter hu5-sr-only">{formulario.temasPendientes.length}/2000</span>
+                <span className="hu5-counter hu5-sr-only">{formulario.temasPendientes.length}/2000</span>
                 {errores.temasPendientes && (
                   <p id="pendientes-error" className="hu5-inline-error">
                     {errores.temasPendientes}
@@ -495,11 +504,11 @@ function FormularioCierre({ sesion }) {
 
 export default function CerrarSesion() {
   const { codigo } = useParams();
-  const hu5 = useHu5();
-  const { rol, usuario, obtenerSesion, obtenerUsuario } = hu5;
+  const cierres = useCierreSesiones();
+  const { rol, usuario, obtenerSesion, obtenerUsuario } = cierres;
   const sesion = obtenerSesion(codigo);
 
-  if (hu5.cargando || hu5.error) return <EstadoConsultaHu5 {...hu5} />;
+  if (cierres.cargando || cierres.error) return <EstadoConsultaCierres {...cierres} />;
 
   if (!sesion) {
     return (

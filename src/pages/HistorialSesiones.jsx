@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useHu5 } from '../hooks/useHu5';
+import { useCierreSesiones } from '../hooks/useCierreSesiones';
 import { useMisValoraciones } from '../hooks/useValoraciones';
-import EstadoConsultaHu5 from '../components/sesiones/EstadoConsultaHu5';
+import EstadoConsultaCierres from '../components/sesiones/EstadoConsultaCierres';
 import AccionValoracion from '../components/sesiones/AccionValoracion';
 import { filtrarSesiones } from '../utils/sesiones';
 import { fechaCorta } from '../utils/presentacionSesiones';
@@ -53,15 +53,15 @@ function describirPeriodo(desde, hasta) {
 }
 
 export default function HistorialSesiones({ historial = false }) {
-  const hu5 = useHu5();
-  const { sesionesUsuario, rol, obtenerUsuario } = hu5;
+  const cierres = useCierreSesiones();
+  const { sesionesUsuario, rol, obtenerUsuario } = cierres;
   const [curso, setCurso] = useState('');
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
   const [estado, setEstado] = useState('');
   const [pagina, setPagina] = useState(1);
   const esTutor = rol === 'tutor';
-  const valoraciones = useMisValoraciones(hu5.token, historial && rol === 'estudiante');
+  const valoraciones = useMisValoraciones(cierres.token, historial && rol === 'estudiante');
   const porSesion = new Map(valoraciones.datos?.map(valoracion => [valoracion.sesionCodigo, valoracion]));
   const rangoInvalido = Boolean(desde && hasta && desde > hasta);
 
@@ -121,7 +121,7 @@ export default function HistorialSesiones({ historial = false }) {
     setPagina(1);
   }
 
-  if (hu5.cargando || hu5.error) return <EstadoConsultaHu5 {...hu5} />;
+  if (cierres.cargando || cierres.error) return <EstadoConsultaCierres {...cierres} />;
   return (
     <div className="hu5-page hu5-listado-page">
       <nav className="hu5-tabs hu5-listado-tabs" aria-label="Vistas de sesiones">

@@ -1,4 +1,3 @@
-
 import api from './api';
 
 function construirQuery(params = {}) {
