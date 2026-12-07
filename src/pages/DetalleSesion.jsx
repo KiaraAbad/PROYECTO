@@ -75,21 +75,21 @@ function DetalleSesion() {
     (item) => item.tutorId === sesion.tutorId && item.estado === "programada"
   );
 
-  function confirmarCancelacion() {
-    const resultado = cancelar(sesion.codigo);
+  async function confirmarCancelacion() {
+    const resultado = await cancelar(sesion.codigo);
     setCancelando(false);
     if (resultado.ok) avisar("exito", `Sesión ${sesion.codigo} cancelada. Le avisaremos a la otra persona.`);
     else avisar("error", resultado.error.mensaje);
   }
 
-  function responderPropuesta(aceptar) {
-    const resultado = aceptar ? aceptarNuevoHorario(sesion.codigo) : rechazarNuevoHorario(sesion.codigo);
+  async function responderPropuesta(aceptar) {
+    const resultado = await (aceptar ? aceptarNuevoHorario(sesion.codigo) : rechazarNuevoHorario(sesion.codigo));
     if (resultado.ok) avisar("exito", aceptar ? "Propuesta aceptada. La sesión quedó programada." : "Propuesta rechazada.");
     else avisar("error", resultado.error.mensaje);
   }
 
-  function manejarPropuesta(horario, mensaje) {
-    const resultado = proponer(sesion.codigo, horario, mensaje);
+  async function manejarPropuesta(horario, mensaje) {
+    const resultado = await proponer(sesion.codigo, horario, mensaje);
     if (resultado.ok) avisar("exito", "Propuesta enviada. Te avisaremos cuando la otra persona responda.");
     return resultado;
   }

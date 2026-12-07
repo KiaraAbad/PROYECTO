@@ -5,12 +5,12 @@ function ModalRechazo({ solicitud, onRechazar, onCerrar }) {
   const [motivo, setMotivo] = useState("");
   const [error, setError] = useState("");
 
-  function confirmar() {
+  async function confirmar() {
     if (motivo.trim().length < 10) {
       setError("Indica el motivo del rechazo (mínimo 10 caracteres).");
       return;
     }
-    const resultado = onRechazar(solicitud.codigo, motivo);
+    const resultado = await onRechazar(solicitud.codigo, motivo);
     if (resultado.ok) {
       onCerrar();
     } else {
