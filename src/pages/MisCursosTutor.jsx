@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import Header from "../components/Header";
@@ -71,7 +70,7 @@ function MisCursosTutor() {
     return () => {
       activo = false;
     };
-  }, [tutor?.id]);
+  }, [tutor?.id, listarCursos]);
 
   function cambiarCampo(evento) {
     const { name, value } = evento.target;
@@ -201,7 +200,7 @@ function MisCursosTutor() {
     }
   }
 
-  if (cargando || (!tutor && usuario)) {
+  if (cargando) {
     return (
       <div className="mis-cursos-tutor">
         <Header />
@@ -218,8 +217,8 @@ function MisCursosTutor() {
       <div className="mis-cursos-tutor">
         <Header />
         <main className="mis-cursos-tutor__contenedor">
-          <h1>No se encontró el tutor.</h1>
-          <Link to="/tutores">Volver al directorio</Link>
+          <h1>Todavía no has activado tu perfil de tutor.</h1>
+          <Link to="/mi-perfil-tutor">Activar perfil de tutor</Link>
         </main>
         <Footer />
       </div>

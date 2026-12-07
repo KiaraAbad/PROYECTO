@@ -15,8 +15,18 @@ import "../styles/solicitudes.css";
 
 function Solicitudes() {
   const { usuario: tutor, rol } = useSesiones();
-  const { sesiones, todas, cargando, aceptar, rechazar, proponer, aceptarNuevoHorario, rechazarNuevoHorario } =
-    useSesiones(tutor?.id);
+  const {
+    sesiones,
+    todas,
+    cargando,
+    errorCarga,
+    recargar,
+    aceptar,
+    rechazar,
+    proponer,
+    aceptarNuevoHorario,
+    rechazarNuevoHorario,
+  } = useSesiones(tutor?.id);
   const { aviso, avisar, cerrarAviso } = useAviso();
 
   const [errores, setErrores] = useState({});
@@ -29,7 +39,6 @@ function Solicitudes() {
   const programadasDelTutor = tutor ? todas.filter(
     (sesion) => sesion.tutorId === tutor.id && sesion.estado === "programada"
   ) : [];
-
 
   async function responder(solicitud, accion, mensajeExito) {
     const resultado = await accion();
@@ -56,6 +65,17 @@ function Solicitudes() {
   function renderListado() {
     if (rol !== 'tutor') return <EstadoVacioAgenda titulo="Solicitudes del tutor" mensaje="Cambia a la vista de tutor para administrar tus solicitudes." textoAccion="Ir a mis sesiones" destino="/mis-sesiones" />;
     if (cargando) return <EsqueletoSesiones cantidad={3} mensaje="Cargando solicitudes..." />;
+    if (errorCarga) {
+      return (
+        <EstadoVacioAgenda
+          icono="!"
+          titulo="No pudimos cargar tus solicitudes"
+          mensaje={errorCarga.mensaje || "Revisa tu conexión e inténtalo nuevamente."}
+          textoAccion="Reintentar"
+          onAccion={recargar}
+        />
+      );
+    }
 
     if (pendientes.length === 0) {
       return (

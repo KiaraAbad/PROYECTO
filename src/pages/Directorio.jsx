@@ -294,8 +294,8 @@ function Directorio() {
                         carrera={tutor.carrera}
                         ciclo={tutor.ciclo}
                         cursos={tutor.perfilTutor?.cursos ?? []}
-                        promedio={tutor.perfilTutor?.promedio ?? 4.5}
-                        totalSesiones={tutor.perfilTutor?.totalResenas ?? 20}
+                        promedio={tutor.perfilTutor?.promedio ?? 0}
+                        totalResenas={tutor.perfilTutor?.totalResenas ?? 0}
                         modalidad={tutor.perfilTutor?.modalidad ?? "remota"}
                         fotoUrl={tutor.fotoUrl}
                       />

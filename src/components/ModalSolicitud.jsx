@@ -15,7 +15,7 @@ const MAXIMO_TEMA = 200;
 function ModalSolicitud({ tutor, bloque, onCerrar, onEnviada }) {
   const { usuario } = useSesiones();
   const estudianteId = usuario?.id;
-  const { todas, cargando, solicitar } = useSesiones(estudianteId);
+  const { todas, cargando, errorCarga, recargar, solicitar } = useSesiones(estudianteId);
 
   const perfil = tutor.perfilTutor ?? {};
   const cursos = perfil.cursos ?? [];
@@ -30,13 +30,13 @@ function ModalSolicitud({ tutor, bloque, onCerrar, onEnviada }) {
 
   const nombreCompleto = `${tutor.nombres} ${tutor.apellidos}`.trim();
 
-  const cruce = cargando
+  const cruce = cargando || errorCarga
     ? null
     : buscarSolapamiento(todas, bloque, {
-      tutorId: tutor.id,
-      estudianteId,
-      incluirPendientes: true,
-    });
+        tutorId: tutor.id,
+        estudianteId,
+        incluirPendientes: true,
+      });
   const mensajeCruce = cruce
     ? mensajeSolapamiento(cruce, "estudiante", "Elige otro bloque o cancela la sesión anterior.")
     : "";
@@ -81,6 +81,15 @@ function ModalSolicitud({ tutor, bloque, onCerrar, onEnviada }) {
             </p>
           </div>
         </div>
+
+        {errorCarga && (
+          <div className="modal__aviso-error" role="alert">
+            <p>{errorCarga.mensaje || "No se pudo verificar tu agenda actual."}</p>
+            <button type="button" className="sesion-btn sesion-btn--contorno sesion-btn--chico" onClick={recargar}>
+              Reintentar
+            </button>
+          </div>
+        )}
 
         {(mensajeCruce || errorGeneral) && (
           <div className="modal__aviso-error" role="alert">
@@ -140,8 +149,9 @@ function ModalSolicitud({ tutor, bloque, onCerrar, onEnviada }) {
               <button
                 key={opcion}
                 type="button"
-                className={`modal-solicitud__modalidad ${modalidad === opcion ? "modal-solicitud__modalidad--activa" : ""
-                  }`}
+                className={`modal-solicitud__modalidad ${
+                  modalidad === opcion ? "modal-solicitud__modalidad--activa" : ""
+                }`}
                 disabled={!permitidas.includes(opcion)}
                 title={
                   permitidas.includes(opcion) ? undefined : `Este tutor atiende solo de forma ${modalidadTutor}`

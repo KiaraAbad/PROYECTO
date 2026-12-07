@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import semillaAnterior from '../src/data/hu5-semilla.json' with { type: 'json' };
+import semillaAnterior from '../src/data/cierres-semilla.json' with { type: 'json' };
 import {
   CLAVE_ALMACEN,
   CLAVE_ALMACEN_ANTERIOR,
@@ -9,7 +9,7 @@ import {
   migrarDatosV1,
   sonDatosGuardadosValidos,
   usuariosDemo,
-} from '../src/data/hu5-almacen.js';
+} from '../src/data/sesiones-almacen.js';
 import { ventanaCierre, resumirHoras } from '../src/utils/sesiones.js';
 
 const ahora = new Date('2026-10-21T20:00:00.000Z');

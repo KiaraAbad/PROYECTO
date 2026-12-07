@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useHu5, useResumenHu5 } from '../hooks/useHu5';
-import EstadoConsultaHu5 from '../components/sesiones/EstadoConsultaHu5';
+import { useCierreSesiones, useResumenHoras } from '../hooks/useCierreSesiones';
+import EstadoConsultaCierres from '../components/sesiones/EstadoConsultaCierres';
 import { filtrarSesiones, formatearHoras, resumirHoras } from '../utils/sesiones';
 import { fechaCorta, mesCorto, resumirCierresPorMes } from '../utils/presentacionSesiones';
 import { EstadoVacio } from '../components/sesiones/ElementosSesion';
@@ -14,13 +14,13 @@ function describirPeriodo(desde, hasta) {
 }
 
 export default function ResumenHoras() {
-  const hu5 = useHu5();
-  const { sesionesUsuario, rol, token } = hu5;
+  const cierres = useCierreSesiones();
+  const { sesionesUsuario, rol, token } = cierres;
   const [curso, setCurso] = useState('');
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
   const rangoInvalido = Boolean(desde && hasta && desde > hasta);
-  const consulta = useResumenHu5({ token, curso, desde, hasta, activo: rol === 'tutor' && !rangoInvalido });
+  const consulta = useResumenHoras({ token, curso, desde, hasta, activo: rol === 'tutor' && !rangoInvalido });
   const hayFiltros = Boolean(curso || desde || hasta);
   const textoPeriodo = describirPeriodo(desde, hasta);
   const cursos = Array.from(new Map(
@@ -56,7 +56,7 @@ export default function ResumenHoras() {
     );
   }
 
-  if (hu5.cargando || hu5.error) return <EstadoConsultaHu5 {...hu5} />;
+  if (cierres.cargando || cierres.error) return <EstadoConsultaCierres {...cierres} />;
   return (
     <div className="hu5-page hu5-resumen-page">
       <header className="hu5-listado-header">
@@ -124,7 +124,7 @@ export default function ResumenHoras() {
         </div>
       </header>
 
-      {(consulta.cargando || consulta.error) && <EstadoConsultaHu5 {...consulta} />}
+      {(consulta.cargando || consulta.error) && <EstadoConsultaCierres {...consulta} />}
       {!rangoInvalido && !consulta.cargando && !consulta.error && (
         <>
           <section className="hu5-horas-tarjetas" aria-label="Horas acumuladas y desglose por curso" aria-live="polite">

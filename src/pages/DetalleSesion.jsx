@@ -29,8 +29,17 @@ function DetalleSesion() {
   const navigate = useNavigate();
   const { usuario, rol } = useSesiones();
 
-  const { sesiones, todas, cargando, cancelar, proponer, aceptarNuevoHorario, rechazarNuevoHorario } =
-    useSesiones(usuario?.id);
+  const {
+    sesiones,
+    todas,
+    cargando,
+    errorCarga,
+    recargar,
+    cancelar,
+    proponer,
+    aceptarNuevoHorario,
+    rechazarNuevoHorario,
+  } = useSesiones(usuario?.id);
   const { aviso, avisar, cerrarAviso } = useAviso();
 
   const [cancelando, setCancelando] = useState(false);
@@ -54,6 +63,18 @@ function DetalleSesion() {
 
   if (cargando) return pagina(<EsqueletoSesiones cantidad={3} mensaje="Cargando sesión..." />);
 
+  if (errorCarga) {
+    return pagina(
+      <EstadoVacioAgenda
+        icono="!"
+        titulo="No pudimos cargar esta sesión"
+        mensaje={errorCarga.mensaje || "Revisa tu conexión e inténtalo nuevamente."}
+        textoAccion="Reintentar"
+        onAccion={recargar}
+      />
+    );
+  }
+
   if (!sesion) {
     return pagina(
       <EstadoVacioAgenda
@@ -69,7 +90,8 @@ function DetalleSesion() {
   const cancelacion = evaluarCancelacion(sesion);
   const cierre = evaluarCierre(sesion);
   const propuesta = sesion.horarioAlternativo;
-  const puedeResponder = sesion.estado === "horario-propuesto" && propuesta.propuestoPor !== rol;
+  const puedeResponder =
+    sesion.estado === "horario-propuesto" && Boolean(propuesta) && propuesta.propuestoPor !== rol;
   const tutorConSolicitud = rol === "tutor" && sesion.estado === "pendiente";
   const programadasDelTutor = todas.filter(
     (item) => item.tutorId === sesion.tutorId && item.estado === "programada"
@@ -173,7 +195,7 @@ function DetalleSesion() {
         </div>
       )}
 
-      {sesion.estado === "horario-propuesto" && (
+      {sesion.estado === "horario-propuesto" && propuesta && (
         <div className="detalle-sesion__banner detalle-sesion__banner--aviso">
           <p>
             {propuesta.propuestoPor === "tutor" ? "El tutor" : "El estudiante"} propone el{" "}

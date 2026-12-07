@@ -1,4 +1,3 @@
-
 import api from './api.js';
 
 // Registrar un estudiante.

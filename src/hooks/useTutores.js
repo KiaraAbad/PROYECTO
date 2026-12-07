@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useContext } from "react";
 import { TutoresContext } from "../context/TutoresContext.js";
 import { useAutenticacion } from "./useAutenticacion";
@@ -26,6 +25,7 @@ export function useTutoresContext() {
 export function useTutores() {
   const contexto = useTutoresContext();
   const { usuario, rol } = useAutenticacion();
+  const usuarioId = usuario?.id;
 
   const {
     tutores,
@@ -36,34 +36,33 @@ export function useTutores() {
     error,
   } = contexto;
 
-  const [cargandoPerfil, setCargandoPerfil] = useState(false);
+  const [claveCargada, setClaveCargada] = useState(null);
+  const activo = Boolean(usuarioId && rol === "tutor");
+  const clave = activo ? `${usuarioId}|${rol}` : null;
 
   useEffect(() => {
-    if (!usuario || rol !== "tutor") {
-      setCargandoPerfil(false);
-      return undefined;
-    }
+    if (!activo) return undefined;
 
-    let activo = true;
-
-    setCargandoPerfil(true);
+    let vigente = true;
 
     cargarMiPerfil()
-      .catch((error) => {
-        if (error.status !== 404) {
-          console.error("Error al cargar el perfil del tutor:", error);
+      .catch((err) => {
+        if (err.status !== 404) {
+          console.error("Error al cargar el perfil del tutor:", err);
         }
       })
       .finally(() => {
-        if (activo) {
-          setCargandoPerfil(false);
+        if (vigente) {
+          setClaveCargada(clave);
         }
       });
 
     return () => {
-      activo = false;
+      vigente = false;
     };
-  }, [usuario?.id, rol]);
+  }, [activo, clave, cargarMiPerfil]);
+
+  const cargandoPerfil = activo && claveCargada !== clave;
 
   return {
     tutores,

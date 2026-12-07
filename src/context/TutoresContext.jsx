@@ -1,14 +1,52 @@
-
-import { useState } from "react";
-import datosTutores from "../data/tutores.json";
+import { useCallback, useEffect, useState } from "react";
 import { TutoresContext } from "./TutoresContext.js";
 import tutoresService from "../services/tutoresService";
 
 export function TutoresProvider({ children }) {
-  const [tutores, setTutores] = useState(datosTutores);
+  const [tutores, setTutores] = useState([]);
+  const [cargandoTutores, setCargandoTutores] = useState(true);
+  const [errorTutores, setErrorTutores] = useState(null);
   const [miPerfil, setMiPerfil] = useState(null);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState(null);
+
+  const recargarTutores = useCallback(async (signal) => {
+    setCargandoTutores(true);
+    try {
+      const respuesta = await tutoresService.listarTutores(
+        { orden: "promedio", limit: 50 },
+        signal ? { signal } : {}
+      );
+      setTutores(Array.isArray(respuesta?.items) ? respuesta.items : []);
+      setErrorTutores(null);
+    } catch (err) {
+      if (err.name === "AbortError") return;
+      setErrorTutores(err.message || "No se pudieron cargar los tutores.");
+    } finally {
+      if (!signal?.aborted) {
+        setCargandoTutores(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const controlador = new AbortController();
+
+    tutoresService
+      .listarTutores({ orden: "promedio", limit: 50 }, { signal: controlador.signal })
+      .then((respuesta) => {
+        setTutores(Array.isArray(respuesta?.items) ? respuesta.items : []);
+        setErrorTutores(null);
+        setCargandoTutores(false);
+      })
+      .catch((err) => {
+        if (err.name === "AbortError") return;
+        setErrorTutores(err.message || "No se pudieron cargar los tutores.");
+        setCargandoTutores(false);
+      });
+
+    return () => controlador.abort();
+  }, []);
 
   function guardarPerfil(perfil) {
     setMiPerfil(perfil);
@@ -39,7 +77,7 @@ export function TutoresProvider({ children }) {
     return perfil;
   }
 
-  async function cargarMiPerfil() {
+  const cargarMiPerfil = useCallback(async () => {
     const token =
       localStorage.getItem("token") ||
       sessionStorage.getItem("token");
@@ -51,14 +89,14 @@ export function TutoresProvider({ children }) {
     try {
       const perfil = await tutoresService.obtenerMiPerfil();
       return guardarPerfil(perfil);
-    } catch (error) {
-      if (error.status === 404) setMiPerfil(null);
-      setError(error.message);
-      throw error;
+    } catch (err) {
+      if (err.status === 404) setMiPerfil(null);
+      setError(err.message);
+      throw err;
     } finally {
       setCargando(false);
     }
-  }
+  }, []);
 
   async function activarTutor(datos) {
     setCargando(true);
@@ -66,9 +104,9 @@ export function TutoresProvider({ children }) {
     try {
       const perfil = await tutoresService.activarTutor(datos);
       return guardarPerfil(perfil);
-    } catch (error) {
-      setError(error.message);
-      throw error;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     } finally {
       setCargando(false);
     }
@@ -80,9 +118,9 @@ export function TutoresProvider({ children }) {
     try {
       const perfil = await tutoresService.actualizarMiPerfil(cambios);
       return guardarPerfil(perfil);
-    } catch (error) {
-      setError(error.message);
-      throw error;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     } finally {
       setCargando(false);
     }
@@ -114,21 +152,22 @@ export function TutoresProvider({ children }) {
     return actualizarMiPerfil(permitidos);
   }
 
-  async function listarCursos() {
+  const listarCursos = useCallback(async () => {
     const cursos = await tutoresService.listarCursos();
 
-    if (miPerfil) {
-      guardarPerfil({
-        ...miPerfil,
+    setMiPerfil((actual) => {
+      if (!actual) return actual;
+      return {
+        ...actual,
         perfilTutor: {
-          ...miPerfil.perfilTutor,
+          ...actual.perfilTutor,
           cursos,
         },
-      });
-    }
+      };
+    });
 
     return cursos;
-  }
+  }, []);
 
   async function crearCurso(datos) {
     const curso = await tutoresService.crearCurso(datos);
@@ -148,18 +187,19 @@ export function TutoresProvider({ children }) {
     return resultado;
   }
 
-  async function obtenerDisponibilidad() {
+  const obtenerDisponibilidad = useCallback(async () => {
     const disponibilidad = await tutoresService.obtenerDisponibilidad();
 
-    if (miPerfil) {
-      guardarPerfil({
-        ...miPerfil,
+    setMiPerfil((actual) => {
+      if (!actual) return actual;
+      return {
+        ...actual,
         disponibilidad,
-      });
-    }
+      };
+    });
 
     return disponibilidad;
-  }
+  }, []);
 
   async function actualizarDisponibilidadRecurrente(bloques) {
     const disponibilidad =
@@ -191,6 +231,9 @@ export function TutoresProvider({ children }) {
     <TutoresContext.Provider
       value={{
         tutores,
+        cargandoTutores,
+        errorTutores,
+        recargarTutores,
         miPerfil,
         cargando,
         error,
@@ -212,4 +255,3 @@ export function TutoresProvider({ children }) {
     </TutoresContext.Provider>
   );
 }
-

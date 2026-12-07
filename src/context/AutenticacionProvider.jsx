@@ -1,19 +1,16 @@
-
 import { useState, useEffect } from 'react';
 import { AutenticacionContext } from './AutenticacionContext';
 import autenticacionService from '../services/autenticacionService';
-import { usuariosDemo } from '../data/hu5-almacen';
-
 import {
   normalizarCorreo,
   validarIngreso,
-  validarRegistro
+  validarRegistro,
 } from '../utils/autenticacion';
 
 function adaptarUsuario(usuario) {
   return {
     ...usuario,
-    nombreCompleto: `${usuario.nombres} ${usuario.apellidos}`
+    nombreCompleto: `${usuario.nombres} ${usuario.apellidos}`,
   };
 }
 
@@ -37,18 +34,15 @@ export default function AutenticacionProvider({ children }) {
   const [aviso, setAviso] = useState('');
   const [cargando, setCargando] = useState(true);
 
-  const usuarios = [
-    ...usuariosDemo.filter(persona => persona.id !== usuario?.id),
-    ...(usuario ? [usuario] : [])
-  ];
+  const usuarios = usuario ? [usuario] : [];
 
   useEffect(() => {
     let activo = true;
 
     async function recuperarSesion() {
       try {
-        const tokenGuardado = localStorage.getItem('token')
-          || sessionStorage.getItem('token');
+        const tokenGuardado =
+          localStorage.getItem('token') || sessionStorage.getItem('token');
 
         if (!tokenGuardado) return;
 
@@ -71,14 +65,23 @@ export default function AutenticacionProvider({ children }) {
         setUsuario(persona);
         setToken(tokenGuardado);
         setRol(rolSeleccionado);
+        setAviso('');
+      } catch (error) {
+        if (!activo) return;
 
-      } catch {
-        if (activo) {
+        if (error.status === 401 || error.status === 403) {
           limpiarSesion();
           setUsuario(null);
           setToken(null);
           setRol(null);
           setAviso('Inicia sesión nuevamente.');
+        } else {
+          const tokenGuardado =
+            localStorage.getItem('token') || sessionStorage.getItem('token');
+          setToken(tokenGuardado);
+          setAviso(
+            'No se pudo verificar la sesión por un problema de conexión. Recarga la página en unos segundos.'
+          );
         }
       } finally {
         if (activo) setCargando(false);
@@ -102,7 +105,7 @@ export default function AutenticacionProvider({ children }) {
     try {
       const respuesta = await autenticacionService.ingresar({
         correo: normalizarCorreo(valores.correo),
-        contrasena: valores.contrasena
+        contrasena: valores.contrasena,
       });
 
       limpiarSesion();
@@ -121,14 +124,13 @@ export default function AutenticacionProvider({ children }) {
 
       return {
         ok: true,
-        rol: respuesta.rol
+        rol: respuesta.rol,
       };
-
     } catch (error) {
       return {
         ok: false,
         errores: error.detalles || {},
-        mensaje: error.message
+        mensaje: error.message,
       };
     }
   }
@@ -148,25 +150,23 @@ export default function AutenticacionProvider({ children }) {
         contrasena: valores.contrasena,
         confirmacion: valores.confirmacion,
         carrera: valores.carrera.trim(),
-        ciclo: Number(valores.ciclo)
+        ciclo: Number(valores.ciclo),
       });
 
       return { ok: true };
-
     } catch (error) {
       return {
         ok: false,
         errores: error.status === 409
           ? { correo: error.message }
           : error.detalles || {},
-        mensaje: error.message
+        mensaje: error.message,
       };
     }
   }
 
   function cambiarRol(nuevoRol) {
     if (!usuario?.rol.includes(nuevoRol)) return;
-
     if (!['estudiante', 'tutor'].includes(nuevoRol)) return;
 
     almacenActivo().setItem('rolActivo', nuevoRol);
@@ -193,8 +193,7 @@ export default function AutenticacionProvider({ children }) {
   }
 
   async function actualizarCuenta(datos) {
-    const actualizado =
-      await autenticacionService.actualizarCuenta(datos);
+    const actualizado = await autenticacionService.actualizarCuenta(datos);
 
     setUsuario(adaptarUsuario(actualizado));
 
@@ -205,6 +204,7 @@ export default function AutenticacionProvider({ children }) {
     try {
       await autenticacionService.salir();
     } catch {
+      /* Si falla la red al cerrar sesión, igualmente limpiamos las credenciales locales. */
     } finally {
       limpiarSesion();
       setUsuario(null);
@@ -227,7 +227,7 @@ export default function AutenticacionProvider({ children }) {
       salir,
       aviso,
       cargando,
-      actualizarCuenta
+      actualizarCuenta,
     }}>
       {children}
     </AutenticacionContext.Provider>

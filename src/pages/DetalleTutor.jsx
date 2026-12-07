@@ -92,8 +92,11 @@ function DetalleTutor() {
   const biografia =
     perfil.biografia?.trim() || "El tutor todavía no ha agregado su biografía.";
 
+  const totalResenas = Number(perfil.totalResenas ?? 0);
   const promedio =
-    perfil.promedio != null ? Number(perfil.promedio).toFixed(1) : "4.7";
+    totalResenas > 0 && perfil.promedio != null
+      ? `${Number(perfil.promedio).toFixed(1)} (${totalResenas} ${totalResenas === 1 ? "reseña" : "reseñas"})`
+      : "Sin reseñas";
 
   const cursos = Array.isArray(perfil.cursos) ? perfil.cursos : [];
 

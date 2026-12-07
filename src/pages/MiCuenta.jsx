@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
@@ -26,18 +25,13 @@ function prepararDatos(usuario) {
     fotoUrl: usuario.fotoUrl ?? ''
   };
 }
-
 export default function MiCuenta() {
-
   const { usuario, actualizarCuenta } = useAutenticacion();
 
-  const esCoordinador =
-  usuario?.rol?.includes('coordinador');
+  const esCoordinador = usuario?.rol?.includes('coordinador');
 
-    const camposVisibles = esCoordinador
-    ? campos.filter(
-        ([campo]) => !['carrera', 'ciclo'].includes(campo)
-        )
+  const camposVisibles = esCoordinador
+    ? campos.filter(([campo]) => !['carrera', 'ciclo'].includes(campo))
     : campos;
   const [datos, setDatos] = useState(null);
   const [original, setOriginal] = useState(null);
@@ -113,18 +107,18 @@ export default function MiCuenta() {
     try {
 
       const cambios = {
-  nombres: datos.nombres,
-  apellidos: datos.apellidos,
-  celular: datos.celular || null,
-  fotoUrl: datos.fotoUrl || null
-};
+        nombres: datos.nombres,
+        apellidos: datos.apellidos,
+        celular: datos.celular || null,
+        fotoUrl: datos.fotoUrl || null
+      };
 
-if (!esCoordinador) {
-  cambios.carrera = datos.carrera;
-  cambios.ciclo = Number(datos.ciclo);
-}
+      if (!esCoordinador) {
+        cambios.carrera = datos.carrera;
+        cambios.ciclo = Number(datos.ciclo);
+      }
 
-const actualizado = await actualizarCuenta(cambios);
+      const actualizado = await actualizarCuenta(cambios);
 
       const formulario = prepararDatos(actualizado);
 
@@ -259,7 +253,8 @@ const actualizado = await actualizarCuenta(cambios);
                         <input
                           id={campo}
                           name={campo}
-                          type={campo === 'fotoUrl' ? 'url' : 'text'}
+                          type="text"
+                          inputMode={campo === 'fotoUrl' ? 'url' : undefined}
                           value={datos[campo]}
                           onChange={cambiar}
                           required={
@@ -283,7 +278,7 @@ const actualizado = await actualizarCuenta(cambios);
 
                 </div>
 
-                {datos.fotoUrl.startsWith('https://') && (
+                {(datos.fotoUrl.startsWith('https://') || datos.fotoUrl.startsWith('/img/')) && (
                   <img
                     className="mi-cuenta-foto"
                     src={datos.fotoUrl}

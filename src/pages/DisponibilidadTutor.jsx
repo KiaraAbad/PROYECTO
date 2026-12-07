@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import Header from "../components/Header";
@@ -119,7 +118,7 @@ function DisponibilidadTutor() {
     return () => {
       activo = false;
     };
-  }, [tutor?.id]);
+  }, [tutor?.id, obtenerDisponibilidad]);
 
   function cambiarBloque(evento) {
     setBloque({

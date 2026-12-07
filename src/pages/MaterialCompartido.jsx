@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useHu5 } from '../hooks/useHu5';
-import EstadoConsultaHu5 from '../components/sesiones/EstadoConsultaHu5';
+import { useCierreSesiones } from '../hooks/useCierreSesiones';
+import EstadoConsultaCierres from '../components/sesiones/EstadoConsultaCierres';
 import {
   EstadoVacio,
   ModalConfirmacion,
@@ -27,7 +27,7 @@ function urlPermitida(valor) {
 }
 
 function MaterialDeSesion({ sesion }) {
-  const { rol, usuario, obtenerUsuario, guardarMaterial, eliminarMaterial } = useHu5();
+  const { rol, usuario, obtenerUsuario, guardarMaterial, eliminarMaterial } = useCierreSesiones();
   const [formulario, setFormulario] = useState(FORMULARIO_VACIO);
   const [editandoId, setEditandoId] = useState(null);
   const [errores, setErrores] = useState({});
@@ -369,10 +369,10 @@ function MaterialDeSesion({ sesion }) {
 
 export default function MaterialCompartido() {
   const { codigo } = useParams();
-  const hu5 = useHu5();
-  const { obtenerSesion, usuario, rol } = hu5;
+  const cierres = useCierreSesiones();
+  const { obtenerSesion, usuario, rol } = cierres;
   const sesion = obtenerSesion(codigo);
-  if (hu5.cargando || hu5.error) return <EstadoConsultaHu5 {...hu5} />;
+  if (cierres.cargando || cierres.error) return <EstadoConsultaCierres {...cierres} />;
   if (!sesion) {
     return (
       <EstadoVacio

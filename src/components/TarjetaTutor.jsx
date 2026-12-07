@@ -13,8 +13,9 @@ function TarjetaTutor({
   carrera,
   ciclo,
   cursos = [],
-  promedio = 4.8,
-  totalSesiones = 25,
+  promedio = 0,
+  totalResenas,
+  totalSesiones,
   modalidad = "remota",
   fotoUrl,
   variante = "directorio", // "directorio" | "destacado"
@@ -28,7 +29,10 @@ function TarjetaTutor({
 
   const esDestacado = variante === "destacado";
   const textoAvatar = textoFoto ?? (esDestacado ? "foto" : "");
-  const etiquetaSesiones = esDestacado ? "sesiones" : "ses.";
+  const cantidadResenas = Number(totalResenas ?? totalSesiones ?? 0);
+  const etiquetaResenas = esDestacado
+    ? (cantidadResenas === 1 ? "reseña" : "reseñas")
+    : "res.";
 
   return (
     <article
@@ -76,13 +80,19 @@ function TarjetaTutor({
       </div>
 
       <div className="tarjeta-tutor-mockup__stats">
-        <strong className="tarjeta-tutor-mockup__promedio">
-          {Number(promedio).toFixed(1)}
-        </strong>
-        <span className="tarjeta-tutor-mockup__separador">·</span>
-        <span className="tarjeta-tutor-mockup__sesiones">
-          {totalSesiones} {etiquetaSesiones}
-        </span>
+        {cantidadResenas > 0 ? (
+          <>
+            <strong className="tarjeta-tutor-mockup__promedio">
+              {Number(promedio).toFixed(1)}
+            </strong>
+            <span className="tarjeta-tutor-mockup__separador">·</span>
+            <span className="tarjeta-tutor-mockup__sesiones">
+              {cantidadResenas} {etiquetaResenas}
+            </span>
+          </>
+        ) : (
+          <span className="tarjeta-tutor-mockup__sesiones">Sin reseñas</span>
+        )}
         <span className="tarjeta-tutor-mockup__separador">·</span>
         <span className="tarjeta-tutor-mockup__modalidad">{modalidad}</span>
       </div>

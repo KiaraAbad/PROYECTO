@@ -1,6 +1,6 @@
 import { EstadoVacio } from './ElementosSesion';
 
-export default function EstadoConsultaHu5({ cargando, error, recargar }) {
+export default function EstadoConsultaCierres({ cargando, error, recargar }) {
   if (cargando) {
     return <p className="hu5-card" role="status">Cargando datos de tutoría…</p>;
   }

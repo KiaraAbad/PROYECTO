@@ -1,22 +1,35 @@
-# Tutorías entre Pares
+# Tutorías entre Pares — Frontend
 
-Proyecto de una plataforma web colaborativa orientada a conectar estudiantes para sesiones de refuerzo académico.
+Aplicación web en React + Vite para la gestión de tutorías académicas entre pares (Universidad de Lima).
 
----
+## Ejecución local
 
-## Migración de archivos a ReactJS + Vite
-Los archivos de la página principal + login fueron trasladados y funcionan correctamente.
-- index.html -> Home.jsx
-- login.html -> Login.jsx
+1. Asegúrate de tener el backend (`backend-tutoria`) en ejecución con PostgreSQL conectado y migrado (`npm run migrate`).
+2. Configura opcionalmente `VITE_API_URL` en `.env` (por defecto apunta a `http://localhost:3001/api`):
+   ```env
+   VITE_API_URL=http://localhost:3001/api
+   ```
+3. Instala dependencias y levanta el servidor de desarrollo:
+   ```bash
+   npm ci
+   npm run dev
+   ```
 
-El código utilizado para migrar fue:
+## Comandos disponibles
+
 ```bash
-npm create vite@latest . -- --template react
+npm run lint                      # Verifica estilo y reglas de React/ESLint
+npm run build                     # Genera el bundle de producción en dist/
+node --test tests/*.test.mjs      # Ejecuta las pruebas unitarias locales
 ```
-- Se adaptaron los HTML a archivos .jsx
-- estilos.css sigue siendo el mismo
 
-## Para correr el programa y probrar funcionalidades
-1. abrir la carpeta del proyecto en el cmd.
-2. ejecutar npm install y seguidamente npm run dev
-3. Presionar "Iniciar sesión" y elegir una de las cuentas de prueba.
+## Cuentas de prueba
+
+Inicia sesión en `/login` usando cualquiera de las cuentas semilla migradas en el backend (contraseña: **`Tutorias2026!`**):
+
+| Rol | Correo institucional | Contraseña |
+| --- | --- | --- |
+| Tutor / Estudiante | `sebastian.rojas@aloe.ulima.edu.pe` | `Tutorias2026!` |
+| Tutor / Estudiante | `anita.alvarado@aloe.ulima.edu.pe` | `Tutorias2026!` |
+| Estudiante | `20240930@aloe.ulima.edu.pe` | `Tutorias2026!` |
+| Estudiante | `20241845@aloe.ulima.edu.pe` | `Tutorias2026!` |

@@ -7,7 +7,6 @@ import { useAutenticacion } from '../hooks/useAutenticacion';
 import { destinoTrasIngreso } from '../utils/autenticacion';
 import '../styles/cuenta.css';
 
-
 export function Login() {
   const { usuario, rol, ingresar, aviso } = useAutenticacion();
   const ubicacion = useLocation();

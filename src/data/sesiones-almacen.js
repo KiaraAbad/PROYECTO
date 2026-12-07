@@ -1,4 +1,4 @@
-import semillaAnterior from './hu5-semilla.json' with { type: 'json' };
+import semillaAnterior from './cierres-semilla.json' with { type: 'json' };
 import sesionesBase from './sesiones.json' with { type: 'json' };
 import tutores from './tutores.json' with { type: 'json' };
 import estudiantes from './estudiantes.json' with { type: 'json' };
